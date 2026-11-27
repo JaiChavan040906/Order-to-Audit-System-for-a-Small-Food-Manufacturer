@@ -33,3 +33,30 @@ export function gstinProblem(gstin, stateCode) {
   }
   return null;
 }
+
+// Splits GST on a taxable value (paisa) by place of supply.
+//   Same state as the seller  -> CGST + SGST, each at half the rate.
+//   Different state           -> IGST at the full rate.
+// Each tax is rounded to the nearest paisa on its own, as it is printed.
+// splitGst(750000, 500, false) -> { cgst: 18750, sgst: 18750, igst: 0 }
+export function splitGst(taxablePaisa, rateBp, interState) {
+  // rate/2 of the taxable value = taxable * rateBp / 20000, rounded half up
+  const half = Math.floor((taxablePaisa * rateBp + 10000) / 20000);
+  const full = Math.floor((taxablePaisa * rateBp + 5000) / 10000);
+  return interState
+    ? { cgst: 0, sgst: 0, igst: full }
+    : { cgst: half, sgst: half, igst: 0 };
+}
+
+// Indian financial year (1 April - 31 March) of an IST date "YYYY-MM-DD".
+// fyLabel("2026-11-27") -> "2026-27", fyLabel("2027-03-31") -> "2026-27"
+export function fyLabel(dateText) {
+  const [y, m] = dateText.split("-").map(Number);
+  const start = m >= 4 ? y : y - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+}
+
+// formatDocNumber("PUR", "2026-27", 1) -> "PUR/2026-27/0001"
+export function formatDocNumber(prefix, fy, n) {
+  return `${prefix}/${fy}/${String(n).padStart(4, "0")}`;
+}

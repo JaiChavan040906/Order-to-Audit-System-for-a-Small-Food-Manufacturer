@@ -22,6 +22,9 @@ export async function itemBalance(tx, itemId) {
 //                          If omitted, the current average rate is used.
 //   qty < 0 (out of stock): value is taken at the weighted average.
 //                          Refuses to take out more than the balance.
+//   reversal: true          an exact undo of an earlier receipt (cancelling a
+//                          purchase): takes out valuePaisa as given, so the
+//                          ledger returns to where it was before.
 export async function postMovement(tx, m) {
   if (!Number.isInteger(m.qty) || m.qty === 0) throw new StockError("Quantity must be a non-zero whole number");
 
@@ -40,7 +43,13 @@ export async function postMovement(tx, m) {
         `Not enough ${item.name}: need ${formatQty(item, out)}, only ${formatQty(item, balance.qty)} in stock`
       );
     }
-    valuePaisa = -issueValue(balance.qty, balance.valuePaisa, out);
+    if (m.reversal) {
+      if (m.valuePaisa == null || m.valuePaisa > 0) throw new StockError("A reversal needs a negative value");
+      // Never leave negative value behind if the price has moved since.
+      valuePaisa = out === balance.qty ? -balance.valuePaisa : Math.max(m.valuePaisa, -balance.valuePaisa);
+    } else {
+      valuePaisa = -issueValue(balance.qty, balance.valuePaisa, out);
+    }
   } else if (m.valuePaisa != null) {
     valuePaisa = m.valuePaisa;
   } else if (balance.qty > 0) {
@@ -124,6 +133,8 @@ export function sourceHref(m) {
   switch (m.sourceType) {
     case "ADJUSTMENT":
       return `/stock/adjustments#adj-${m.sourceId}`;
+    case "PURCHASE":
+      return `/purchases/${m.sourceId}`;
     default:
       return null;
   }

@@ -64,7 +64,8 @@ All test users share the password `demo123`.
 - [x] Module 1: project setup, login, five roles with role-based access
 - [x] Module 2: masters (items, units, BOM, customers, suppliers, company) and benchmark seed data
 - [x] Module 3: stock ledger, opening stock, stock summary, item ledger, adjustments, CSV export, audit log
-- [ ] Further modules: purchases, production, orders, GST invoices, payments, costing, reports
+- [x] Module 4: purchases with supplier bills, GST, financial-year numbering, cancellation, purchase register CSV
+- [ ] Further modules: production, orders, GST invoices, payments, costing, reports
 
 ## Design notes (so far)
 
@@ -102,6 +103,23 @@ All test users share the password `demo123`.
   tracking. Benchmark flour: (100 kg x Rs 42 + 60 kg x Rs 45) / 160 kg =
   Rs 43.125/kg, so 40 kg issued = Rs 1,725.00. Movements are valued in the
   order they are posted.
+- **Purchases** (`Purchase`, `PurchaseLine`) record material received against
+  a supplier's bill. Posting one creates the document, one PURCHASE ledger
+  movement per line and an audit row in a single transaction. Stock is valued
+  at the taxable value: GST paid on purchases is recovered as input tax
+  credit, so it is not part of material cost. The same supplier bill number
+  cannot be entered twice. A purchase is never deleted: cancelling marks it
+  CANCELLED and takes the stock back out with exact reversal movements (at the
+  original value), and is refused if the material has already been used.
+- **Document numbers per financial year.** `DocumentSequence` holds one
+  counter per document type and April-March year (`PUR/2026-27/0001`). It is
+  incremented inside the transaction that creates the document, so a failed
+  save does not use up a number and numbers never repeat.
+- **GST split.** `splitGst` in `src/lib/gst.js`: same state as the factory ->
+  CGST + SGST at half the rate each; other state -> IGST at the full rate.
+  Each tax is rounded to the paisa on its own. The same pure functions
+  (`src/lib/billing.js`) compute live totals in the browser and the saved
+  totals on the server.
 - **Adjustments** (`StockAdjustment`, ADJ-0001...) are the only manual change to
   stock. Each needs a reason, writes one ledger movement and one audit row, and
   can never be edited or deleted; a mistake is undone by an opposite adjustment.

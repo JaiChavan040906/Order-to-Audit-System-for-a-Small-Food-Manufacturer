@@ -29,6 +29,7 @@ export const SECTION_ROLES = {
   "/owner": ["OWNER"],
   "/masters": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
   "/stock": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
+  "/purchases": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
 };
 
 // Which roles may CHANGE data. Opening a page is not the same as editing it:
@@ -37,6 +38,8 @@ export const EDIT_ROLES = {
   masters: ["ADMIN"], // items, customers, suppliers
   bom: ["ADMIN", "PRODUCTION"], // recipes
   stock: ["ADMIN", "PRODUCTION"], // stock adjustments
+  purchases: ["ADMIN", "PRODUCTION"], // record material received
+  purchaseCancel: ["ADMIN"], // cancel a posted purchase
 };
 
 export function canEdit(role, area) {
@@ -48,18 +51,21 @@ export const NAV = {
   SALESMAN: [{ href: "/sales", label: "Orders" }],
   ADMIN: [
     { href: "/admin", label: "Home" },
+    { href: "/purchases", label: "Purchases" },
     { href: "/stock", label: "Stock" },
     { href: "/masters", label: "Masters" },
     { href: "/accounts", label: "Reports" },
   ],
   PRODUCTION: [
     { href: "/production", label: "Home" },
+    { href: "/purchases", label: "Purchases" },
     { href: "/stock", label: "Stock" },
     { href: "/masters/boms", label: "BOM" },
     { href: "/masters/items", label: "Items" },
   ],
   ACCOUNTANT: [
     { href: "/accounts", label: "Reports" },
+    { href: "/purchases", label: "Purchases" },
     { href: "/stock", label: "Stock" },
     { href: "/masters", label: "Masters" },
   ],
@@ -67,6 +73,7 @@ export const NAV = {
     { href: "/owner", label: "Dashboard" },
     { href: "/admin", label: "Sales desk" },
     { href: "/production", label: "Production" },
+    { href: "/purchases", label: "Purchases" },
     { href: "/stock", label: "Stock" },
     { href: "/accounts", label: "Reports" },
     { href: "/masters", label: "Masters" },

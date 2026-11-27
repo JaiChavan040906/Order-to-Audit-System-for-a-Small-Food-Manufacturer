@@ -30,17 +30,19 @@ enum Role {
 }
 
 model User {
-  id           Int               @id @default(autoincrement())
-  username     String            @unique
-  name         String
-  passwordHash String
-  role         Role
-  active       Boolean           @default(true)
-  createdAt    DateTime          @default(now())
-  customers    Customer[] // customers assigned to this salesman
-  movements    StockMovement[]
-  adjustments  StockAdjustment[]
-  auditLogs    AuditLog[]
+  id                 Int               @id @default(autoincrement())
+  username           String            @unique
+  name               String
+  passwordHash       String
+  role               Role
+  active             Boolean           @default(true)
+  createdAt          DateTime          @default(now())
+  customers          Customer[] // customers assigned to this salesman
+  movements          StockMovement[]
+  adjustments        StockAdjustment[]
+  auditLogs          AuditLog[]
+  purchasesCreated   Purchase[]        @relation("PurchaseCreatedBy")
+  purchasesCancelled Purchase[]        @relation("PurchaseCancelledBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -114,6 +116,7 @@ model Item {
   usedInBoms       BomLine[]
   stockMovements   StockMovement[]
   stockAdjustments StockAdjustment[]
+  purchaseLines    PurchaseLine[]
 }
 
 // Item-specific pack units, e.g. for Murukku 200 g: 1 CTN = 20 PKT.
@@ -198,6 +201,8 @@ model Supplier {
   phone     String?
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+
+  purchases Purchase[]
 }
 
 // ---------------------------------------------------------------------------
@@ -270,4 +275,75 @@ model AuditLog {
   user User? @relation(fields: [userId], references: [id])
 
   @@index([entityType, entityId])
+}
+
+// ---------------------------------------------------------------------------
+// Document numbering per financial year (April-March), e.g. PUR/2026-27/0001.
+// One row per document type and year; lastNumber is incremented inside the
+// same transaction that creates the document, so numbers never repeat.
+// ---------------------------------------------------------------------------
+
+model DocumentSequence {
+  docType    String // "PUR", later "INV", "CN", ...
+  fy         String // "2026-27"
+  lastNumber Int    @default(0)
+
+  @@id([docType, fy])
+}
+
+// ---------------------------------------------------------------------------
+// Purchases (module 4): raw and packaging material received from suppliers.
+// Posting a purchase adds PURCHASE movements to the stock ledger.
+// ---------------------------------------------------------------------------
+
+enum DocStatus {
+  POSTED
+  CANCELLED
+}
+
+model Purchase {
+  id                  Int       @id @default(autoincrement())
+  number              String    @unique // PUR/2026-27/0001
+  date                DateTime // date the goods were received
+  supplierId          Int
+  supplierInvoiceNo   String
+  supplierInvoiceDate DateTime
+  interState          Boolean // supplier in another state -> IGST
+  taxablePaisa        Int
+  cgstPaisa           Int
+  sgstPaisa           Int
+  igstPaisa           Int
+  totalPaisa          Int
+  notes               String?
+  status              DocStatus @default(POSTED)
+  cancelReason        String?
+  cancelledAt         DateTime?
+  cancelledById       Int?
+  createdById         Int
+  createdAt           DateTime  @default(now())
+
+  supplier    Supplier       @relation(fields: [supplierId], references: [id])
+  createdBy   User           @relation("PurchaseCreatedBy", fields: [createdById], references: [id])
+  cancelledBy User?          @relation("PurchaseCancelledBy", fields: [cancelledById], references: [id])
+  lines       PurchaseLine[]
+
+  @@unique([supplierId, supplierInvoiceNo]) // the same bill cannot be entered twice
+  @@index([date])
+}
+
+model PurchaseLine {
+  id           Int    @id @default(autoincrement())
+  purchaseId   Int
+  itemId       Int
+  qty          Int // base units (g, ml, pcs)
+  unitCode     String // unit the rate was given in, e.g. KG
+  ratePaisa    Int // price per unitCode, before GST
+  taxablePaisa Int // qty x rate
+  gstRateBp    Int
+  cgstPaisa    Int
+  sgstPaisa    Int
+  igstPaisa    Int
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  item     Item     @relation(fields: [itemId], references: [id])
 }
