@@ -4,6 +4,7 @@ import { formatINR, formatVariance } from "@/lib/money";
 import { formatQty } from "@/lib/units";
 import { formatDate, istDayStart } from "@/lib/dates";
 import { orderTotals, ordersByDay, productionThisMonth, stockHealth, stockTotals } from "@/lib/overview";
+import { customerBalances } from "@/lib/receivablesDb";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import ColumnChart from "@/components/charts/ColumnChart";
 import StockHealth from "@/components/charts/StockHealth";
@@ -13,13 +14,17 @@ export const metadata = { title: "Dashboard | Owner" };
 const DAY = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
 
 export default async function OwnerDashboard() {
-  const [orders, stock, health, production, trend] = await Promise.all([
+  const [orders, stock, health, production, trend, balances] = await Promise.all([
     orderTotals(),
     stockTotals(),
     stockHealth(),
     productionThisMonth(),
     ordersByDay(14),
+    customerBalances(),
   ]);
+  const owed = balances.filter((b) => b.total > 0).sort((a, b) => b.total - a.total);
+  const owedTotal = owed.reduce((s, b) => s + b.total, 0);
+  const overdueTotal = owed.reduce((s, b) => s + b.overdue, 0);
   const waiting = orders.status.SUBMITTED?.count ?? 0;
   const trendTotal = trend.reduce((s, d) => s + d.totalPaisa, 0);
   const trendCount = trend.reduce((s, d) => s + d.count, 0);
@@ -90,6 +95,22 @@ export default async function OwnerDashboard() {
             ))}
           </ul>
         </Card>
+        <div className="space-y-6">
+        <Card title="Outstanding dues" subtitle={overdueTotal ? `${formatINR(overdueTotal)} overdue` : "Nothing overdue"} action={<Link href="/admin/receivables" className="text-sm font-medium text-brand-800 hover:underline">Ageing</Link>}>
+          <p className="mb-3 text-2xl font-bold tracking-tight">{formatINR(owedTotal)}</p>
+          {!owed.length && <p className="text-sm text-slate-500">Every invoice is paid.</p>}
+          <ul className="divide-y divide-slate-100">
+            {owed.slice(0, 5).map((b) => (
+              <li key={b.customer.id} className="flex items-center justify-between py-2 text-sm">
+                <Link href={`/admin/receivables/${b.customer.id}`} className="font-medium hover:underline">{b.customer.name}</Link>
+                <span className="text-right">
+                  <span className="block font-semibold tabular-nums">{formatINR(b.total)}</span>
+                  {b.overdue > 0 && <span className="text-xs text-red-700">{formatINR(b.overdue)} overdue</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
         <Card title="Finished goods">
           <ul className="divide-y divide-slate-100">
             {stock.finished.map((f) => (
@@ -103,9 +124,10 @@ export default async function OwnerDashboard() {
             ))}
           </ul>
           <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-            Cost per packet and outstanding dues appear here once billing and costing are built.
+            Cost per packet appears here once costing is built.
           </p>
         </Card>
+        </div>
       </div>
     </>
   );

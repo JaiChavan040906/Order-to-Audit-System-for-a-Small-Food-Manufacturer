@@ -3,6 +3,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { analyseRun } from "@/lib/production";
+import { customerBalances } from "@/lib/receivablesDb";
 import { currentMonth, istDayEnd, istDayStart, toDateInput } from "@/lib/dates";
 
 // Items whose current stock is below their reorder level.
@@ -138,6 +139,11 @@ export async function alertsFor(role) {
     const prod = await productionThisMonth();
     for (const a of prod.alerts) alerts.push({ tone: "red", text: `${a.run.number}: ${a.analysis.flagCount} variance${a.analysis.flagCount > 1 ? "s" : ""} beyond tolerance`, href: `/production/runs/${a.run.id}` });
     for (const a of prod.inProgress) alerts.push({ tone: "blue", text: `${a.run.number} is in progress (not yet packed)`, href: `/production/runs/${a.run.id}` });
+  }
+  if (wants(["ADMIN", "ACCOUNTANT", "OWNER"])) {
+    for (const r of await customerBalances()) {
+      if (r.overdue > 0) alerts.push({ tone: "amber", text: `${r.customer.name} has overdue dues`, href: `/admin/receivables/${r.customer.id}` });
+    }
   }
   return alerts;
 }

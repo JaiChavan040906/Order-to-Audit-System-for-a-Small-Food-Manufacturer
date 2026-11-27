@@ -68,7 +68,8 @@ All test users share the password `demo123`.
 - [x] Module 5: production runs against the BOM (start/issue, complete/output), planned vs actual, variance alerts, WIP, cancellation, production report CSV
 - [x] Module 6: salesman mobile orders with price list, live GST total, offline capture and sync, order status, customer-wise sales
 - [x] Module 7: order verification (edit, approve, reject), stock check with reservations, back-orders, GST invoice with PDF, share by WhatsApp/email, dispatch
-- [ ] Further modules: payments and credit notes, costing, reports
+- [x] Module 8: payments with oldest-first allocation and advances, credit notes (invoice cancellation), outstanding with ageing, customer statement
+- [ ] Further modules: costing, reports
 
 ## Benchmark results so far (section 5)
 
@@ -84,6 +85,7 @@ All test users share the password `demo123`.
 | Salesman B order, Distributor B, 120 packets (step 6) | IGST | SO/2026-27/0002, Rs 6,000 + IGST 300 = Rs 6,300.00 (taken offline, synced) |
 | Retailer A invoice (step 5) | Rs 7,500 + 187.50 + 187.50 = Rs 7,875 | INV/2026-27/0001: Rs 7,500.00 + CGST 187.50 + SGST 187.50 = Rs 7,875.00 |
 | Finished goods after Retailer A dispatch | 88 packets | 88 packets |
+| Retailer A outstanding after Rs 4,000 (step 7) | Rs 3,875 | RCPT/2026-27/0001 set against INV/2026-27/0001; outstanding Rs 3,875.00 (0-30 days) |
 | Distributor B order | shortage of 32 flagged; IGST if invoiced | "Short by 32 PKT" (88 available), IGST shown; suggests 1 batch |
 
 Also flagged: **pouches +3.19%** (194 used against 188 needed for 188 good
@@ -97,6 +99,25 @@ spice Rs 240 + pouches Rs 485 + cartons Rs 135), i.e. Rs 21.57 per good packet
 before labour and fuel.
 
 ## Design notes (so far)
+
+- **Payments and outstanding.** A payment (`RCPT/2026-27/0001`) is set
+  against the customer's unpaid invoices oldest first (`PaymentAllocation`);
+  anything left over is held as an advance and used automatically against
+  the next invoice. Outstanding for an invoice = total - allocations; a
+  customer's balance = invoices - credit notes - payments. UPI, bank and
+  cheque payments need a reference number. A wrong payment is cancelled (not
+  deleted) and its allocations are removed. Allocation locks the customer row
+  so two payments are never set against the same unpaid amount.
+- **Ageing** buckets unpaid amounts by days since the invoice date (0-30,
+  31-60, 61-90, over 90) and marks anything past the customer's credit days
+  as overdue (`src/lib/receivables.js`). Customer statement shows every
+  invoice, credit note and payment with a running balance.
+- **Credit notes.** A posted invoice is never edited or deleted. It is
+  cancelled by a credit note for the full taxable value and GST
+  (`CN/2026-27/0001`), so sales and GST for it net to zero. Payments already
+  against it become an advance. If the goods had been dispatched and came
+  back, they return to stock at the value they left at (SALE_RETURN); if they
+  were never dispatched, the reserved packets are simply released.
 
 - **Sales desk flow.** SUBMITTED -> APPROVED -> INVOICED -> DISPATCHED (or
   REJECTED with a reason the salesman sees). Before approving, the admin can

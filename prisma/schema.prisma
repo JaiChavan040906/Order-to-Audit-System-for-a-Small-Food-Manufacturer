@@ -50,6 +50,8 @@ model User {
   ordersDecided      SalesOrder[]      @relation("OrderDecidedBy")
   invoicesCreated    Invoice[]         @relation("InvoiceCreatedBy")
   invoicesDispatched Invoice[]         @relation("InvoiceDispatchedBy")
+  paymentsCreated    Payment[]         @relation("PaymentCreatedBy")
+  creditNotesCreated CreditNote[]      @relation("CreditNoteCreatedBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -200,9 +202,11 @@ model Customer {
   active     Boolean      @default(true)
   createdAt  DateTime     @default(now())
 
-  salesman User?        @relation(fields: [salesmanId], references: [id])
-  orders   SalesOrder[]
-  invoices Invoice[]
+  salesman    User?        @relation(fields: [salesmanId], references: [id])
+  orders      SalesOrder[]
+  invoices    Invoice[]
+  payments    Payment[]
+  creditNotes CreditNote[]
 }
 
 model Supplier {
@@ -533,11 +537,13 @@ model Invoice {
   createdById       Int
   createdAt         DateTime  @default(now())
 
-  order        SalesOrder    @relation(fields: [orderId], references: [id])
-  customer     Customer      @relation(fields: [customerId], references: [id])
-  createdBy    User          @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
-  dispatchedBy User?         @relation("InvoiceDispatchedBy", fields: [dispatchedById], references: [id])
+  order        SalesOrder          @relation(fields: [orderId], references: [id])
+  customer     Customer            @relation(fields: [customerId], references: [id])
+  createdBy    User                @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
+  dispatchedBy User?               @relation("InvoiceDispatchedBy", fields: [dispatchedById], references: [id])
   lines        InvoiceLine[]
+  allocations  PaymentAllocation[]
+  creditNote   CreditNote?
 
   @@index([date])
   @@index([customerId])
@@ -559,4 +565,80 @@ model InvoiceLine {
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   item    Item    @relation("InvoiceItem", fields: [itemId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// Payments and credit notes (module 8)
+//
+// Outstanding for an invoice = invoice total - payments allocated to it.
+// A customer's balance = invoices - credit notes - payments.
+// ---------------------------------------------------------------------------
+
+enum PaymentMode {
+  CASH
+  UPI
+  BANK
+  CHEQUE
+}
+
+// Money received from a customer. It is allocated to that customer's unpaid
+// invoices, oldest first; anything left over stays "on account" (an advance)
+// and is used against the next invoice.
+model Payment {
+  id           Int         @id @default(autoincrement())
+  number       String      @unique // RCPT/2026-27/0001
+  date         DateTime
+  customerId   Int
+  amountPaisa  Int
+  mode         PaymentMode
+  reference    String? // UTR / cheque number
+  notes        String?
+  status       DocStatus   @default(POSTED)
+  cancelReason String?
+  createdById  Int
+  createdAt    DateTime    @default(now())
+
+  customer    Customer            @relation(fields: [customerId], references: [id])
+  createdBy   User                @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  allocations PaymentAllocation[]
+
+  @@index([customerId, date])
+}
+
+model PaymentAllocation {
+  id          Int      @id @default(autoincrement())
+  paymentId   Int
+  invoiceId   Int
+  amountPaisa Int
+  createdAt   DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
+}
+
+// A posted invoice is never deleted or edited: it is cancelled by a credit
+// note for the full amount (same taxable value and GST, so the GST return
+// nets to zero). If the goods were dispatched and come back, they return to
+// stock at the value they left at.
+model CreditNote {
+  id            Int      @id @default(autoincrement())
+  number        String   @unique // CN/2026-27/0001
+  date          DateTime
+  invoiceId     Int      @unique
+  customerId    Int
+  reason        String
+  goodsReturned Boolean
+  taxablePaisa  Int
+  cgstPaisa     Int
+  sgstPaisa     Int
+  igstPaisa     Int
+  totalPaisa    Int
+  createdById   Int
+  createdAt     DateTime @default(now())
+
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  createdBy User     @relation("CreditNoteCreatedBy", fields: [createdById], references: [id])
 }

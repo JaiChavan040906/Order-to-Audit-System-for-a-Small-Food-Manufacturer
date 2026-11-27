@@ -8,7 +8,9 @@ import { formatDate, toDateInput } from "@/lib/dates";
 import { stateName } from "@/lib/gst";
 import { amountInWords } from "@/lib/words";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
-import { dispatchInvoice } from "../../actions";
+import { cancelInvoice, dispatchInvoice } from "../../actions";
+import { paymentStatus } from "@/lib/receivables";
+import CreditNoteForm from "./CreditNoteForm";
 import { loadCompany, loadInvoice } from "../data";
 import DispatchForm from "./DispatchForm";
 import ShareButtons from "./ShareButtons";
@@ -26,6 +28,10 @@ export default async function InvoicePage({ params }) {
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const shareUrl = `${origin}/i/${invoice.shareToken}`;
   const tax = invoice.cgstPaisa + invoice.sgstPaisa + invoice.igstPaisa;
+  const paid = invoice.allocations.reduce((s, a) => s + a.amountPaisa, 0);
+  const pay = paymentStatus(invoice.totalPaisa, paid);
+  const PAY_BADGE = { PAID: ["green", "Paid"], PART_PAID: ["amber", "Part paid"], UNPAID: ["red", "Unpaid"] };
+  const editable = canEdit(session.role, "sales");
 
   return (
     <>
@@ -116,6 +122,43 @@ export default async function InvoicePage({ params }) {
         </section>
 
         <div className="space-y-6">
+          {invoice.status === "POSTED" ? (
+            <Card title="Payment" action={<Badge tone={PAY_BADGE[pay][0]} dot>{PAY_BADGE[pay][1]}</Badge>}>
+              <dl className="space-y-1 text-sm">
+                <div className="flex justify-between"><dt className="text-slate-500">Invoice total</dt><dd className="tabular-nums">{formatINR(invoice.totalPaisa)}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">Received</dt><dd className="tabular-nums">{formatINR(paid)}</dd></div>
+                <div className="flex justify-between border-t border-slate-200 pt-1 text-base font-bold"><dt>Outstanding</dt><dd className="tabular-nums">{formatINR(invoice.totalPaisa - paid)}</dd></div>
+              </dl>
+              {invoice.allocations.length > 0 && (
+                <ul className="mt-3 space-y-1 text-xs text-slate-600">
+                  {invoice.allocations.map((a) => (
+                    <li key={a.id} className="flex justify-between">
+                      <Link href={`/admin/payments#pay-${a.payment.id}`} className="font-mono hover:underline">{a.payment.number} · {formatDate(a.payment.date)}</Link>
+                      <span className="tabular-nums">{formatINR(a.amountPaisa)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {editable && pay !== "PAID" && (
+                <div className="mt-4"><ButtonLink href={`/admin/payments/new?customerId=${invoice.customerId}`} icon="wallet">Record payment</ButtonLink></div>
+              )}
+            </Card>
+          ) : (
+            <Card title={`Cancelled by credit note ${invoice.creditNote?.number ?? ""}`} className="border-red-200">
+              <div id="credit-note" className="space-y-1.5 text-sm">
+                <p>{invoice.creditNote?.reason}</p>
+                <p className="text-slate-500">
+                  {formatDate(invoice.creditNote?.date)} by {invoice.creditNote?.createdBy.name}. Credit {formatINR(invoice.creditNote?.totalPaisa ?? 0)}
+                  {" "}(taxable {formatINR(invoice.creditNote?.taxablePaisa ?? 0)} + GST {formatINR(tax)}).
+                </p>
+                <p className="text-slate-500">
+                  {invoice.creditNote?.goodsReturned ? "The goods came back and were returned to stock." : invoice.dispatchedAt ? "The goods were not returned to stock." : "Nothing had been dispatched; the reserved packets were released."}
+                  {" "}Any payment against it became an advance for the customer&apos;s other invoices.
+                </p>
+              </div>
+            </Card>
+          )}
+
           <Card title="Send to customer" subtitle="The link opens the PDF; it works without signing in.">
             <ShareButtons
               shareUrl={shareUrl}
@@ -153,8 +196,14 @@ export default async function InvoicePage({ params }) {
               <div className="flex justify-between"><dt className="text-slate-500">Order</dt><dd><Link className="underline" href={`/admin/orders/${invoice.order.id}`}>{invoice.order.number}</Link></dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">GST in this invoice</dt><dd className="tabular-nums">{formatINR(tax)}</dd></div>
             </dl>
-            <p className="mt-3 text-xs text-slate-500">Invoices are never deleted. A wrong invoice will be cancelled with a credit note (next module).</p>
+            <p className="mt-3 text-xs text-slate-500">Invoices are never deleted or edited. A wrong invoice is cancelled with a credit note for the full amount.</p>
           </Card>
+
+          {editable && invoice.status === "POSTED" && (
+            <Card title="Cancel with a credit note">
+              <CreditNoteForm action={cancelInvoice.bind(null, invoice.id)} dispatched={Boolean(invoice.dispatchedAt)} />
+            </Card>
+          )}
         </div>
       </div>
     </>

@@ -54,6 +54,8 @@ export function canEdit(role, area) {
 const SALES_DESK = { href: "/admin", label: "Sales desk", icon: "orders", exact: true };
 const ORDERS = { href: "/admin/orders", label: "Orders", icon: "list" };
 const INVOICES = { href: "/admin/invoices", label: "Invoices", icon: "invoice" };
+const PAYMENTS = { href: "/admin/payments", label: "Payments", icon: "wallet" };
+const OUTSTANDING = { href: "/admin/receivables", label: "Outstanding", icon: "clock" };
 const PRODUCTION = { href: "/production", label: "Production runs", icon: "factory" };
 const PURCHASES = { href: "/purchases", label: "Purchases", icon: "truck" };
 const STOCK = { href: "/stock", label: "Stock", icon: "boxes" };
@@ -71,6 +73,7 @@ export const NAV = {
   ],
   ADMIN: [
     { items: [SALES_DESK, ORDERS, INVOICES] },
+    { title: "Money", items: [PAYMENTS, OUTSTANDING] },
     { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK] },
     { title: "Office", items: [REPORTS, MASTERS] },
   ],
@@ -86,12 +89,13 @@ export const NAV = {
     },
   ],
   ACCOUNTANT: [
-    { items: [REPORTS, INVOICES] },
+    { items: [REPORTS, INVOICES, PAYMENTS, OUTSTANDING] },
     { title: "View", items: [PRODUCTION, PURCHASES, STOCK, MASTERS] },
   ],
   OWNER: [
     { items: [{ href: "/owner", label: "Dashboard", icon: "dashboard" }] },
     { title: "Sales", items: [SALES_DESK, ORDERS, INVOICES] },
+    { title: "Money", items: [PAYMENTS, OUTSTANDING] },
     { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK] },
     { title: "Office", items: [REPORTS, MASTERS] },
   ],

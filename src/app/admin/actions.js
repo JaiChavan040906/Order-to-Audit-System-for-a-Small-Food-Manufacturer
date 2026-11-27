@@ -19,6 +19,7 @@ import { parseScaled } from "@/lib/decimal";
 import { rupeesToPaisa } from "@/lib/money";
 import { postMovement, StockError } from "@/lib/stock";
 import { checkOrderStock } from "@/lib/salesDesk";
+import { applyAdvances, lockCustomer } from "@/lib/receivablesDb";
 import { istDayStart, toDateInput } from "@/lib/dates";
 
 class DeskError extends Error {}
@@ -254,6 +255,9 @@ export async function createInvoice(orderId) {
         },
       });
       await tx.salesOrder.update({ where: { id: order.id }, data: { status: "INVOICED" } });
+      // If the customer has paid an advance, use it against this invoice.
+      await lockCustomer(tx, order.customerId);
+      await applyAdvances(tx, order.customerId);
       await writeAudit(tx, {
         userId: session.userId, action: "CREATE", entityType: "Invoice", entityId: invoice.id,
         details: { number, order: order.number, totalPaisa: totals.total, interState: order.interState },
@@ -315,5 +319,70 @@ export async function dispatchInvoice(invoiceId, _prev, formData) {
     throw e;
   }
   refresh(orderId, invoiceId);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Cancel an invoice with a credit note (invoices are never deleted)
+// ---------------------------------------------------------------------------
+//
+// The credit note carries the same taxable value and GST as the invoice, so
+// sales and GST net to zero for it. Payments already set against the invoice
+// become an advance and are used against the customer's other invoices.
+// If the goods were dispatched and came back, they return to stock at the
+// value they left at (SALE_RETURN). If they were never dispatched, the
+// reservation simply ends because the order is cancelled.
+
+export async function cancelInvoice(invoiceId, _prev, formData) {
+  const session = await requireRole(EDIT_ROLES.sales);
+  const reason = String(formData.get("reason") ?? "").trim();
+  const goodsReturned = formData.get("goodsReturned") === "on";
+  if (reason.length < 3) return { error: "Give a reason for the credit note." };
+
+  let orderId;
+  try {
+    await db.$transaction(async (tx) => {
+      const invoice = await tx.invoice.findUnique({ where: { id: invoiceId } });
+      if (!invoice) throw new DeskError("Invoice not found.");
+      if (invoice.status !== "POSTED") throw new DeskError("This invoice is already cancelled.");
+      orderId = invoice.orderId;
+      await lockCustomer(tx, invoice.customerId);
+
+      const date = istDayStart(toDateInput());
+      const number = await nextDocNumber(tx, "CN", date);
+      const note = await tx.creditNote.create({
+        data: {
+          number, date, invoiceId: invoice.id, customerId: invoice.customerId, reason,
+          goodsReturned: Boolean(invoice.dispatchedAt && goodsReturned),
+          taxablePaisa: invoice.taxablePaisa, cgstPaisa: invoice.cgstPaisa, sgstPaisa: invoice.sgstPaisa,
+          igstPaisa: invoice.igstPaisa, totalPaisa: invoice.totalPaisa, createdById: session.userId,
+        },
+      });
+
+      if (invoice.dispatchedAt && goodsReturned) {
+        const dispatched = await tx.stockMovement.findMany({ where: { sourceType: "SALE_DISPATCH", sourceId: invoice.id } });
+        for (const m of dispatched) {
+          await postMovement(tx, {
+            itemId: m.itemId, date, qty: -m.qty, valuePaisa: -m.valuePaisa, sourceType: "SALE_RETURN",
+            sourceId: note.id, sourceRef: number, note: `Returned against ${invoice.number}: ${reason}`, userId: session.userId,
+          });
+        }
+      }
+
+      await tx.paymentAllocation.deleteMany({ where: { invoiceId: invoice.id } });
+      await tx.invoice.update({ where: { id: invoice.id }, data: { status: "CANCELLED" } });
+      await tx.salesOrder.update({ where: { id: invoice.orderId }, data: { status: "CANCELLED", decisionNote: `Invoice cancelled by ${number}: ${reason}` } });
+      await applyAdvances(tx, invoice.customerId);
+      await writeAudit(tx, {
+        userId: session.userId, action: "CANCEL", entityType: "Invoice", entityId: invoice.id,
+        details: { invoice: invoice.number, creditNote: number, reason, goodsReturned: Boolean(invoice.dispatchedAt && goodsReturned), totalPaisa: invoice.totalPaisa },
+      });
+    });
+  } catch (e) {
+    if (e instanceof DeskError || e instanceof StockError) return { error: e.message };
+    throw e;
+  }
+  refresh(orderId, invoiceId);
+  revalidatePath("/admin/receivables");
   return { ok: true };
 }

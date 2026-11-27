@@ -7,6 +7,12 @@ export const INVOICE_INCLUDE = {
   createdBy: { select: { name: true } },
   dispatchedBy: { select: { name: true } },
   lines: { orderBy: { id: "asc" } },
+  allocations: {
+    where: { payment: { status: "POSTED" } },
+    include: { payment: { select: { id: true, number: true, date: true, mode: true } } },
+    orderBy: { id: "asc" },
+  },
+  creditNote: { include: { createdBy: { select: { name: true } } } },
 };
 
 export function loadInvoice(where) {
