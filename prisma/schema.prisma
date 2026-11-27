@@ -1,0 +1,30 @@
+// Database schema for the Order-to-Audit system.
+// Module 1: users and roles. Later modules add masters, stock ledger,
+// production, sales, payments and costing.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// The five roles from section 3 of the problem statement.
+enum Role {
+  SALESMAN
+  ADMIN
+  PRODUCTION
+  ACCOUNTANT
+  OWNER
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  name         String
+  passwordHash String
+  role         Role
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+}
