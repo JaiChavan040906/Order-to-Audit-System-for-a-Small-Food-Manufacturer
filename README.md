@@ -4,8 +4,6 @@ A system for a small packaged-snack manufacturer that takes a salesman's order
 all the way to the monthly auditor's report: orders, GST invoices, recipe (BOM)
 based production, ledger-based stock, costing and reports.
 
-> Work in progress. Built module by module; see "Status" below.
-
 ## Stack
 
 - **Next.js 16 (JavaScript)**: one codebase for the mobile salesman screens and the

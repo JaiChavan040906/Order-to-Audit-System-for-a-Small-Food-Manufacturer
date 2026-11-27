@@ -43,3 +43,7 @@ next-env.d.ts
 
 # local embedded postgres data
 .pgdata
+
+# Instructions for AI coding tools, written by `next dev`; not part of the app
+AGENTS.md
+CLAUDE.md

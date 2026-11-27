@@ -1,6 +1,5 @@
 // Order status names and colours, shared by salesman and admin screens.
 export const ORDER_STATUS = {
-  QUEUED: { label: "Waiting for network", tone: "amber" }, // only on the phone, not in the database
   SUBMITTED: { label: "Submitted", tone: "blue" },
   APPROVED: { label: "Approved", tone: "green" },
   REJECTED: { label: "Rejected", tone: "red" },

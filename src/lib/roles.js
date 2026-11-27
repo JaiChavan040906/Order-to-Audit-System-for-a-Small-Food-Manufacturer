@@ -1,8 +1,6 @@
 // Single source of truth for who may open which part of the app.
 // Used by the proxy (fast redirect) and by each section layout (real check).
 
-export const ROLES = ["SALESMAN", "ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"];
-
 export const ROLE_LABELS = {
   SALESMAN: "Salesman",
   ADMIN: "Factory admin",
