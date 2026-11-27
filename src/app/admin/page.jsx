@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatINR } from "@/lib/money";
 import { formatQty } from "@/lib/units";
 import { formatDate } from "@/lib/dates";
@@ -43,7 +44,7 @@ export default async function AdminHome() {
           <Card title="Incoming orders" subtitle="Sent by salesmen, waiting for you to verify" action={<Badge tone={waiting ? "amber" : "green"} dot>{waiting} waiting</Badge>}>
             <Table
               columns={[
-                { key: "number", label: "Order", render: (o) => <span className="font-mono text-xs text-slate-600">{o.number}</span> },
+                { key: "number", label: "Order", render: (o) => <Link href={`/admin/orders/${o.id}`} className="font-mono text-xs font-medium text-brand-800 hover:underline">{o.number}</Link> },
                 { key: "date", label: "Date", render: (o) => <span className="whitespace-nowrap">{formatDate(o.orderedAt)}</span> },
                 {
                   key: "customer",
@@ -61,7 +62,6 @@ export default async function AdminHome() {
               rows={pending}
               empty="No orders waiting. New orders from salesmen appear here."
             />
-            <p className="mt-4 text-xs text-slate-500">Approving orders and raising GST invoices comes in the next module.</p>
           </Card>
           <div className="grid gap-3 sm:grid-cols-2">
             <LinkTile href="/production" icon="factory" title="Production runs"

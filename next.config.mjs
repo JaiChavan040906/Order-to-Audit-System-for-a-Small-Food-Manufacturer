@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // pdfkit reads its own font metric files from disk, so it must not be bundled.
+  serverExternalPackages: ["pdfkit"],
+
   turbopack: {
     rules: {
       "*.css": {

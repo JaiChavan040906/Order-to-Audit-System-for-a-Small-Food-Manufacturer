@@ -67,7 +67,8 @@ All test users share the password `demo123`.
 - [x] Module 4: purchases with supplier bills, GST, financial-year numbering, cancellation, purchase register CSV
 - [x] Module 5: production runs against the BOM (start/issue, complete/output), planned vs actual, variance alerts, WIP, cancellation, production report CSV
 - [x] Module 6: salesman mobile orders with price list, live GST total, offline capture and sync, order status, customer-wise sales
-- [ ] Further modules: admin approval and GST invoices, dispatch, payments, costing, reports
+- [x] Module 7: order verification (edit, approve, reject), stock check with reservations, back-orders, GST invoice with PDF, share by WhatsApp/email, dispatch
+- [ ] Further modules: payments and credit notes, costing, reports
 
 ## Benchmark results so far (section 5)
 
@@ -81,6 +82,9 @@ All test users share the password `demo123`.
 | Oil consumption variance | +5%, flagged | +5%, flagged |
 | Salesman A order, Retailer A, 150 packets (step 4) | | SO/2026-27/0001, Rs 7,500 + CGST 187.50 + SGST 187.50 = Rs 7,875.00 |
 | Salesman B order, Distributor B, 120 packets (step 6) | IGST | SO/2026-27/0002, Rs 6,000 + IGST 300 = Rs 6,300.00 (taken offline, synced) |
+| Retailer A invoice (step 5) | Rs 7,500 + 187.50 + 187.50 = Rs 7,875 | INV/2026-27/0001: Rs 7,500.00 + CGST 187.50 + SGST 187.50 = Rs 7,875.00 |
+| Finished goods after Retailer A dispatch | 88 packets | 88 packets |
+| Distributor B order | shortage of 32 flagged; IGST if invoiced | "Short by 32 PKT" (88 available), IGST shown; suggests 1 batch |
 
 Also flagged: **pouches +3.19%** (194 used against 188 needed for 188 good
 packets; the 6 damaged pouches). This is deliberate: packaging is planned
@@ -93,6 +97,33 @@ spice Rs 240 + pouches Rs 485 + cartons Rs 135), i.e. Rs 21.57 per good packet
 before labour and fuel.
 
 ## Design notes (so far)
+
+- **Sales desk flow.** SUBMITTED -> APPROVED -> INVOICED -> DISPATCHED (or
+  REJECTED with a reason the salesman sees). Before approving, the admin can
+  change quantities and prices; the audit log keeps the old and new figures.
+- **Stock check with reservations.** Available = finished stock on hand minus
+  packets promised to orders that are approved or invoiced but not yet
+  dispatched (`src/lib/stockCheck.js`, `src/lib/salesDesk.js`). Without this,
+  two orders could be approved against the same packets. Approval locks the
+  item rows (`SELECT ... FOR UPDATE`) so two admins cannot approve against the
+  same stock at once. If stock is short, the screen shows the shortage and how
+  many recipe batches would cover it; the admin can wait, reject, or
+  **approve what is available and move the rest to a back-order** (a new
+  order linked to the original).
+- **GST invoice.** Numbered per financial year (`INV/2026-27/0001`). The
+  customer's name, GSTIN, address and state are copied onto the invoice, so a
+  later customer edit never changes an issued invoice. HSN code, taxable
+  value, CGST + SGST (same state) or IGST (other state), and the amount in
+  words (Indian system) are printed. The PDF is drawn with pdfkit using Noto
+  Sans (two font files, so the Rs sign prints correctly).
+- **Sharing.** Each invoice has a random 18-byte share token; `/i/<token>`
+  serves that one PDF without signing in. The invoice page builds a WhatsApp
+  (`wa.me`) link and an email (`mailto:`) with that link; the admin's own
+  WhatsApp or mail app sends it.
+- **Dispatch** posts SALE_DISPATCH movements (finished stock goes down at the
+  weighted average cost) and moves the order to DISPATCHED. Stock leaves on
+  dispatch, not on invoice, matching the brief ("dispatch reduces
+  finished-goods stock").
 
 - **Salesman orders on the phone** (`/sales/new`). One screen: tap the
   customer (only the salesman's own customers are listed), type or tap +/-

@@ -48,6 +48,8 @@ model User {
   runsCancelled      ProductionRun[]   @relation("RunCancelledBy")
   ordersTaken        SalesOrder[]      @relation("OrderSalesman")
   ordersDecided      SalesOrder[]      @relation("OrderDecidedBy")
+  invoicesCreated    Invoice[]         @relation("InvoiceCreatedBy")
+  invoicesDispatched Invoice[]         @relation("InvoiceDispatchedBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -125,6 +127,7 @@ model Item {
   runsAsOutput     ProductionRun[]     @relation("RunOutput")
   runLines         ProductionRunLine[] @relation("RunMaterial")
   orderLines       SalesOrderLine[]    @relation("OrderItem")
+  invoiceLines     InvoiceLine[]       @relation("InvoiceItem")
 }
 
 // Item-specific pack units, e.g. for Murukku 200 g: 1 CTN = 20 PKT.
@@ -199,6 +202,7 @@ model Customer {
 
   salesman User?        @relation(fields: [salesmanId], references: [id])
   orders   SalesOrder[]
+  invoices Invoice[]
 }
 
 model Supplier {
@@ -463,10 +467,16 @@ model SalesOrder {
   createdAt    DateTime    @default(now()) // when the server received it
   updatedAt    DateTime    @updatedAt
 
-  customer  Customer         @relation(fields: [customerId], references: [id])
-  salesman  User             @relation("OrderSalesman", fields: [salesmanId], references: [id])
-  decidedBy User?            @relation("OrderDecidedBy", fields: [decidedById], references: [id])
-  lines     SalesOrderLine[]
+  customer      Customer         @relation(fields: [customerId], references: [id])
+  salesman      User             @relation("OrderSalesman", fields: [salesmanId], references: [id])
+  decidedBy     User?            @relation("OrderDecidedBy", fields: [decidedById], references: [id])
+  lines         SalesOrderLine[]
+  // When stock is short, the admin can approve what is available and keep the
+  // rest as a back-order: a new order that points back to this one.
+  backOrderOfId Int?
+  backOrderOf   SalesOrder?      @relation("BackOrder", fields: [backOrderOfId], references: [id])
+  backOrders    SalesOrder[]     @relation("BackOrder")
+  invoice       Invoice?
 
   @@index([salesmanId, orderedAt])
   @@index([status])
@@ -487,4 +497,66 @@ model SalesOrderLine {
 
   order SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   item  Item       @relation("OrderItem", fields: [itemId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// GST tax invoices (module 7). Made from an APPROVED order. The customer's
+// details are COPIED onto the invoice, so editing a customer later never
+// changes an invoice already issued. Invoices are never deleted.
+// ---------------------------------------------------------------------------
+
+model Invoice {
+  id                Int       @id @default(autoincrement())
+  number            String    @unique // INV/2026-27/0001, numbered per financial year
+  date              DateTime
+  orderId           Int       @unique
+  customerId        Int
+  customerName      String
+  customerGstin     String?
+  customerAddress   String?
+  customerStateCode String // place of supply
+  interState        Boolean // true -> IGST, false -> CGST + SGST
+  taxablePaisa      Int
+  cgstPaisa         Int
+  sgstPaisa         Int
+  igstPaisa         Int
+  totalPaisa        Int
+  status            DocStatus @default(POSTED)
+  // Random key for the customer's PDF link (shared by WhatsApp or email),
+  // so the customer can open the PDF without an account.
+  shareToken        String    @unique
+  dispatchedAt      DateTime?
+  dispatchDate      DateTime?
+  vehicleNo         String?
+  dispatchNote      String?
+  dispatchedById    Int?
+  createdById       Int
+  createdAt         DateTime  @default(now())
+
+  order        SalesOrder    @relation(fields: [orderId], references: [id])
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  createdBy    User          @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
+  dispatchedBy User?         @relation("InvoiceDispatchedBy", fields: [dispatchedById], references: [id])
+  lines        InvoiceLine[]
+
+  @@index([date])
+  @@index([customerId])
+}
+
+model InvoiceLine {
+  id           Int     @id @default(autoincrement())
+  invoiceId    Int
+  itemId       Int
+  description  String
+  hsnCode      String?
+  qty          Int // packets (base unit)
+  ratePaisa    Int // per packet, before GST
+  taxablePaisa Int
+  gstRateBp    Int
+  cgstPaisa    Int
+  sgstPaisa    Int
+  igstPaisa    Int
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  item    Item    @relation("InvoiceItem", fields: [itemId], references: [id])
 }

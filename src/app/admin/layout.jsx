@@ -6,7 +6,7 @@ import { SECTION_ROLES } from "@/lib/roles";
 export default async function AdminLayout({ children }) {
   const session = await requireRole(SECTION_ROLES["/admin"]);
   return (
-    <AppShell session={session} title="Factory admin">
+    <AppShell session={session} title="Sales">
       {children}
     </AppShell>
   );

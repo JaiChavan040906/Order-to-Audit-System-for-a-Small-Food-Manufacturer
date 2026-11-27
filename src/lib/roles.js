@@ -23,7 +23,7 @@ export const ROLE_HOME = {
 // Which roles may OPEN each section. The owner can look at everything.
 export const SECTION_ROLES = {
   "/sales": ["SALESMAN", "OWNER"],
-  "/admin": ["ADMIN", "OWNER"],
+  "/admin": ["ADMIN", "ACCOUNTANT", "OWNER"],
   "/production": ["PRODUCTION", "ADMIN", "ACCOUNTANT", "OWNER"],
   "/accounts": ["ACCOUNTANT", "ADMIN", "OWNER"],
   "/owner": ["OWNER"],
@@ -42,6 +42,7 @@ export const EDIT_ROLES = {
   purchaseCancel: ["ADMIN"], // cancel a posted purchase
   production: ["PRODUCTION", "ADMIN"], // start and complete production runs
   productionCancel: ["ADMIN"], // cancel a production run
+  sales: ["ADMIN"], // verify orders, raise invoices, record dispatch
 };
 
 export function canEdit(role, area) {
@@ -50,7 +51,9 @@ export function canEdit(role, area) {
 
 // Menu for each role, in groups. `icon` is a name looked up in
 // src/components/Sidebar.jsx, so this file stays plain data.
-const SALES_DESK = { href: "/admin", label: "Sales desk", icon: "orders" };
+const SALES_DESK = { href: "/admin", label: "Sales desk", icon: "orders", exact: true };
+const ORDERS = { href: "/admin/orders", label: "Orders", icon: "list" };
+const INVOICES = { href: "/admin/invoices", label: "Invoices", icon: "invoice" };
 const PRODUCTION = { href: "/production", label: "Production runs", icon: "factory" };
 const PURCHASES = { href: "/purchases", label: "Purchases", icon: "truck" };
 const STOCK = { href: "/stock", label: "Stock", icon: "boxes" };
@@ -67,7 +70,7 @@ export const NAV = {
     },
   ],
   ADMIN: [
-    { items: [SALES_DESK] },
+    { items: [SALES_DESK, ORDERS, INVOICES] },
     { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK] },
     { title: "Office", items: [REPORTS, MASTERS] },
   ],
@@ -83,12 +86,12 @@ export const NAV = {
     },
   ],
   ACCOUNTANT: [
-    { items: [REPORTS] },
+    { items: [REPORTS, INVOICES] },
     { title: "View", items: [PRODUCTION, PURCHASES, STOCK, MASTERS] },
   ],
   OWNER: [
     { items: [{ href: "/owner", label: "Dashboard", icon: "dashboard" }] },
-    { title: "Sales", items: [SALES_DESK, { href: "/sales", label: "Salesmen's orders", icon: "list" }] },
+    { title: "Sales", items: [SALES_DESK, ORDERS, INVOICES] },
     { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK] },
     { title: "Office", items: [REPORTS, MASTERS] },
   ],

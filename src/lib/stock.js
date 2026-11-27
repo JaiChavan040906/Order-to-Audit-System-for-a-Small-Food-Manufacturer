@@ -135,6 +135,8 @@ export function sourceHref(m) {
       return `/stock/adjustments#adj-${m.sourceId}`;
     case "PURCHASE":
       return `/purchases/${m.sourceId}`;
+    case "SALE_DISPATCH":
+      return `/admin/invoices/${m.sourceId}`;
     case "PRODUCTION_ISSUE":
     case "PRODUCTION_OUTPUT":
       return `/production/runs/${m.sourceId}`;
