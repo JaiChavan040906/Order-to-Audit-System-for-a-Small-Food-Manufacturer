@@ -66,7 +66,8 @@ All test users share the password `demo123`.
 - [x] Module 3: stock ledger, opening stock, stock summary, item ledger, adjustments, CSV export, audit log
 - [x] Module 4: purchases with supplier bills, GST, financial-year numbering, cancellation, purchase register CSV
 - [x] Module 5: production runs against the BOM (start/issue, complete/output), planned vs actual, variance alerts, WIP, cancellation, production report CSV
-- [ ] Further modules: orders, GST invoices, payments, costing, reports
+- [x] Module 6: salesman mobile orders with price list, live GST total, offline capture and sync, order status, customer-wise sales
+- [ ] Further modules: admin approval and GST invoices, dispatch, payments, costing, reports
 
 ## Benchmark results so far (section 5)
 
@@ -78,6 +79,8 @@ All test users share the password `demo123`.
 | Finished goods after run | 238 packets | 238 packets |
 | Yield variance | 188 vs 200, -6%, flagged | -6%, flagged |
 | Oil consumption variance | +5%, flagged | +5%, flagged |
+| Salesman A order, Retailer A, 150 packets (step 4) | | SO/2026-27/0001, Rs 7,500 + CGST 187.50 + SGST 187.50 = Rs 7,875.00 |
+| Salesman B order, Distributor B, 120 packets (step 6) | IGST | SO/2026-27/0002, Rs 6,000 + IGST 300 = Rs 6,300.00 (taken offline, synced) |
 
 Also flagged: **pouches +3.19%** (194 used against 188 needed for 188 good
 packets; the 6 damaged pouches). This is deliberate: packaging is planned
@@ -90,6 +93,22 @@ spice Rs 240 + pouches Rs 485 + cartons Rs 135), i.e. Rs 21.57 per good packet
 before labour and fuel.
 
 ## Design notes (so far)
+
+- **Salesman orders on the phone** (`/sales/new`). One screen: tap the
+  customer (only the salesman's own customers are listed), type or tap +/-
+  the quantity in packets or cartons, tap Send; the total with the right GST
+  (CGST+SGST in Tamil Nadu, IGST outside) updates as you type. Prices are
+  never sent by the phone: the server always takes them from the price list.
+- **Offline capture and sync.** Each order gets a random `clientRef` on the
+  phone. If it cannot be sent (no network, server down, session expired) it is
+  kept in the phone's `localStorage` and resent automatically when the page
+  opens, when the network returns and every 30 seconds
+  (`src/lib/orderQueue.js`). `SalesOrder.clientRef` is unique, so an order
+  that is sent twice is still saved once. Orders the server refuses (wrong
+  data) are not retried forever; they stay on the phone with the reason. A
+  service worker (`public/sw.js`, production builds only) caches the order
+  screen so it can be opened with no network, and a web app manifest lets the
+  salesman add it to the home screen.
 
 - **Production runs** have two steps, like the floor. *Start* issues the raw
   materials (PRODUCTION_ISSUE movements); while in progress their value is
@@ -177,6 +196,13 @@ before labour and fuel.
   browser alone.
 - **Sessions**: a signed JWT (HS256) in an httpOnly cookie, valid for 12 hours.
   Passwords are stored as bcrypt hashes.
+
+## Known gaps
+
+- The service worker could not be exercised in the development browser used
+  for testing (its embedded browser does not allow service workers). The
+  offline queue itself was tested by stopping the server mid-order; opening
+  the order page with no network at all should be checked in Chrome on a phone.
 
 ## Assumptions
 

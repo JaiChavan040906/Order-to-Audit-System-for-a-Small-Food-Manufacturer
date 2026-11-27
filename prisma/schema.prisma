@@ -46,6 +46,8 @@ model User {
   runsCreated        ProductionRun[]   @relation("RunCreatedBy")
   runsCompleted      ProductionRun[]   @relation("RunCompletedBy")
   runsCancelled      ProductionRun[]   @relation("RunCancelledBy")
+  ordersTaken        SalesOrder[]      @relation("OrderSalesman")
+  ordersDecided      SalesOrder[]      @relation("OrderDecidedBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -122,6 +124,7 @@ model Item {
   purchaseLines    PurchaseLine[]
   runsAsOutput     ProductionRun[]     @relation("RunOutput")
   runLines         ProductionRunLine[] @relation("RunMaterial")
+  orderLines       SalesOrderLine[]    @relation("OrderItem")
 }
 
 // Item-specific pack units, e.g. for Murukku 200 g: 1 CTN = 20 PKT.
@@ -194,7 +197,8 @@ model Customer {
   active     Boolean      @default(true)
   createdAt  DateTime     @default(now())
 
-  salesman User? @relation(fields: [salesmanId], references: [id])
+  salesman User?        @relation(fields: [salesmanId], references: [id])
+  orders   SalesOrder[]
 }
 
 model Supplier {
@@ -419,4 +423,68 @@ model ProductionRunLine {
   material Item          @relation("RunMaterial", fields: [materialItemId], references: [id])
 
   @@unique([runId, materialItemId])
+}
+
+// ---------------------------------------------------------------------------
+// Sales orders (module 6): taken by a salesman on the phone, possibly offline.
+// SUBMITTED -> APPROVED -> INVOICED -> DISPATCHED, or REJECTED by the admin.
+// ---------------------------------------------------------------------------
+
+enum OrderStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  INVOICED
+  DISPATCHED
+  CANCELLED
+}
+
+model SalesOrder {
+  id           Int         @id @default(autoincrement())
+  number       String      @unique // SO/2026-27/0001
+  // Random id made on the phone. If the phone sends the same order twice
+  // (weak network, retry after going offline) it is saved only once.
+  clientRef    String      @unique
+  orderedAt    DateTime // when the salesman took the order (phone clock)
+  customerId   Int
+  salesmanId   Int
+  interState   Boolean // customer outside the factory's state -> IGST
+  taxablePaisa Int
+  cgstPaisa    Int
+  sgstPaisa    Int
+  igstPaisa    Int
+  totalPaisa   Int
+  status       OrderStatus @default(SUBMITTED)
+  notes        String?
+  sentOffline  Boolean     @default(false) // queued on the phone, synced later
+  decisionNote String? // admin's reason when rejecting or changing it
+  decidedById  Int?
+  decidedAt    DateTime?
+  createdAt    DateTime    @default(now()) // when the server received it
+  updatedAt    DateTime    @updatedAt
+
+  customer  Customer         @relation(fields: [customerId], references: [id])
+  salesman  User             @relation("OrderSalesman", fields: [salesmanId], references: [id])
+  decidedBy User?            @relation("OrderDecidedBy", fields: [decidedById], references: [id])
+  lines     SalesOrderLine[]
+
+  @@index([salesmanId, orderedAt])
+  @@index([status])
+}
+
+model SalesOrderLine {
+  id           Int    @id @default(autoincrement())
+  orderId      Int
+  itemId       Int
+  qty          Int // packets (base unit)
+  unitCode     String // unit the salesman used: PKT or CTN
+  ratePaisa    Int // price per packet, from the price list
+  taxablePaisa Int
+  gstRateBp    Int
+  cgstPaisa    Int
+  sgstPaisa    Int
+  igstPaisa    Int
+
+  order SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item  Item       @relation("OrderItem", fields: [itemId], references: [id])
 }
