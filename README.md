@@ -65,9 +65,51 @@ All test users share the password `demo123`.
 - [x] Module 2: masters (items, units, BOM, customers, suppliers, company) and benchmark seed data
 - [x] Module 3: stock ledger, opening stock, stock summary, item ledger, adjustments, CSV export, audit log
 - [x] Module 4: purchases with supplier bills, GST, financial-year numbering, cancellation, purchase register CSV
-- [ ] Further modules: production, orders, GST invoices, payments, costing, reports
+- [x] Module 5: production runs against the BOM (start/issue, complete/output), planned vs actual, variance alerts, WIP, cancellation, production report CSV
+- [ ] Further modules: orders, GST invoices, payments, costing, reports
+
+## Benchmark results so far (section 5)
+
+| Check | Expected | This system |
+|---|---|---|
+| Flour closing balance | 120 kg | 120 kg (value Rs 5,175.00 at Rs 43.125/kg average) |
+| Oil closing balance | 19.5 L | 19.5 L |
+| Pouches closing balance | 306 | 306 (194 issued: 188 packed + 6 damaged) |
+| Finished goods after run | 238 packets | 238 packets |
+| Yield variance | 188 vs 200, -6%, flagged | -6%, flagged |
+| Oil consumption variance | +5%, flagged | +5%, flagged |
+
+Also flagged: **pouches +3.19%** (194 used against 188 needed for 188 good
+packets; the 6 damaged pouches). This is deliberate: packaging is planned
+against the packets actually packed (see below), so damaged pouches show up
+as packaging wastage instead of being hidden inside the yield loss. Cartons
+show 0% (9 used, 9 full cartons needed for 188 packets).
+
+Material cost of the run is Rs 4,055.00 (flour Rs 1,725 + oil Rs 1,470 +
+spice Rs 240 + pouches Rs 485 + cartons Rs 135), i.e. Rs 21.57 per good packet
+before labour and fuel.
 
 ## Design notes (so far)
+
+- **Production runs** have two steps, like the floor. *Start* issues the raw
+  materials (PRODUCTION_ISSUE movements); while in progress their value is
+  work in progress (shown on the runs page). *Complete* records the good
+  packets (PRODUCTION_OUTPUT), the packaging actually used and how much of it
+  was damaged. The BOM's quantities, yield and tolerance are copied onto the
+  run when it starts, so editing a BOM later never changes past variance.
+  Runs are not edited after posting; a wrong run is cancelled (every movement
+  reversed at its original value, refused if the packets were already
+  dispatched) and entered again, and each step is in the audit log.
+- **Planned quantity rule** (`src/lib/production.js`): raw materials are
+  planned from the batches started (40 kg flour per batch), because they go
+  into the mix before the yield is known. Packaging is planned from the good
+  packets actually produced (1 pouch per packet; 10 cartons x 188/200 = 9.4,
+  rounded down to 9 full cartons), because you only pack what you made.
+  Variance = (actual - planned) / planned; a line is flagged when it is more
+  than the tolerance (3%) either way. Exactly 3% is not flagged.
+- **Finished goods value** = the run's material cost (raw + packaging at
+  weighted average), so 188 packets enter stock at Rs 4,055.00. Labour and
+  fuel are added in the costing report rather than in the stock ledger.
 
 - **No floats for quantities or money.** Quantities are whole numbers in each
   item's base unit (flour in grams, oil in millilitres, pouches in pieces,

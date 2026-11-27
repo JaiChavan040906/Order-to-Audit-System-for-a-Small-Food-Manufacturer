@@ -37,3 +37,10 @@ export function percentToBp(text) {
 export function bpToPercent(bp) {
   return formatScaled(bp, 100);
 }
+
+// Signed percentage for variances: 500 -> "+5%", -600 -> "−6%", 319 -> "+3.19%"
+export function formatVariance(bp) {
+  if (bp == null) return "—";
+  if (bp === 0) return "0%";
+  return `${bp > 0 ? "+" : "−"}${formatScaled(Math.abs(bp), 100)}%`;
+}

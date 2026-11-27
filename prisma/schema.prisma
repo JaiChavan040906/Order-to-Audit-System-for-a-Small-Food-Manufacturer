@@ -43,6 +43,9 @@ model User {
   auditLogs          AuditLog[]
   purchasesCreated   Purchase[]        @relation("PurchaseCreatedBy")
   purchasesCancelled Purchase[]        @relation("PurchaseCancelledBy")
+  runsCreated        ProductionRun[]   @relation("RunCreatedBy")
+  runsCompleted      ProductionRun[]   @relation("RunCompletedBy")
+  runsCancelled      ProductionRun[]   @relation("RunCancelledBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -109,14 +112,16 @@ model Item {
   active            Boolean  @default(true)
   createdAt         DateTime @default(now())
 
-  baseUnit         Unit              @relation("ItemBaseUnit", fields: [baseUnitCode], references: [code])
-  displayUnit      Unit              @relation("ItemDisplayUnit", fields: [displayUnitCode], references: [code])
+  baseUnit         Unit                @relation("ItemBaseUnit", fields: [baseUnitCode], references: [code])
+  displayUnit      Unit                @relation("ItemDisplayUnit", fields: [displayUnitCode], references: [code])
   extraUnits       ItemUnit[]
-  boms             Bom[]             @relation("BomOutput")
+  boms             Bom[]               @relation("BomOutput")
   usedInBoms       BomLine[]
   stockMovements   StockMovement[]
   stockAdjustments StockAdjustment[]
   purchaseLines    PurchaseLine[]
+  runsAsOutput     ProductionRun[]     @relation("RunOutput")
+  runLines         ProductionRunLine[] @relation("RunMaterial")
 }
 
 // Item-specific pack units, e.g. for Murukku 200 g: 1 CTN = 20 PKT.
@@ -148,8 +153,9 @@ model Bom {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  outputItem Item      @relation("BomOutput", fields: [outputItemId], references: [id])
+  outputItem Item            @relation("BomOutput", fields: [outputItemId], references: [id])
   lines      BomLine[]
+  runs       ProductionRun[]
 }
 
 model BomLine {
@@ -346,4 +352,71 @@ model PurchaseLine {
 
   purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   item     Item     @relation(fields: [itemId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// Production (module 5)
+//
+// A run has two steps, like the factory floor:
+//   1. START    - raw materials are issued against the BOM (stock goes down).
+//                 While IN_PROGRESS their value is work in progress (WIP).
+//   2. COMPLETE - good packets are counted (finished stock goes up), and the
+//                 packaging actually used, including damaged pieces, is issued.
+// The BOM figures are copied onto the run when it starts, so later BOM edits
+// never change the planned quantities or variance of past runs.
+// ---------------------------------------------------------------------------
+
+enum RunStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model ProductionRun {
+  id                Int       @id @default(autoincrement())
+  number            String    @unique // PRD/2026-27/0001
+  date              DateTime // day the materials were issued
+  completedDate     DateTime? // day the output was counted
+  bomId             Int
+  outputItemId      Int
+  batchesMilli      Int // batches made x 1000 (1 batch = 1000, half = 500)
+  bomBatchOutputQty Int // BOM yield per batch, copied at start (200)
+  toleranceBp       Int // variance tolerance, copied at start (300 = 3%)
+  expectedOutput    Int // packets expected = yield x batches
+  actualOutput      Int? // good packets counted at completion
+  materialCostPaisa Int       @default(0) // value of everything issued (weighted average)
+  status            RunStatus @default(IN_PROGRESS)
+  scrapNote         String? // e.g. "broken pieces 1.5 kg sold as scrap"
+  notes             String?
+  cancelReason      String?
+  cancelledAt       DateTime?
+  cancelledById     Int?
+  completedById     Int?
+  createdById       Int
+  createdAt         DateTime  @default(now())
+
+  bom         Bom                 @relation(fields: [bomId], references: [id])
+  outputItem  Item                @relation("RunOutput", fields: [outputItemId], references: [id])
+  createdBy   User                @relation("RunCreatedBy", fields: [createdById], references: [id])
+  completedBy User?               @relation("RunCompletedBy", fields: [completedById], references: [id])
+  cancelledBy User?               @relation("RunCancelledBy", fields: [cancelledById], references: [id])
+  lines       ProductionRunLine[]
+
+  @@index([date])
+}
+
+model ProductionRunLine {
+  id             Int  @id @default(autoincrement())
+  runId          Int
+  materialItemId Int
+  qtyPerBatch    Int // BOM standard per batch, copied at start (base units)
+  plannedQty     Int? // standard for this run; see src/lib/production.js
+  actualQty      Int? // actually issued/used, including damaged pieces
+  wastageQty     Int  @default(0) // part of actualQty that was damaged/spoilt
+  valuePaisa     Int  @default(0) // value issued (weighted average cost)
+
+  run      ProductionRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  material Item          @relation("RunMaterial", fields: [materialItemId], references: [id])
+
+  @@unique([runId, materialItemId])
 }

@@ -24,7 +24,7 @@ export const ROLE_HOME = {
 export const SECTION_ROLES = {
   "/sales": ["SALESMAN", "OWNER"],
   "/admin": ["ADMIN", "OWNER"],
-  "/production": ["PRODUCTION", "OWNER"],
+  "/production": ["PRODUCTION", "ADMIN", "ACCOUNTANT", "OWNER"],
   "/accounts": ["ACCOUNTANT", "ADMIN", "OWNER"],
   "/owner": ["OWNER"],
   "/masters": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
@@ -40,6 +40,8 @@ export const EDIT_ROLES = {
   stock: ["ADMIN", "PRODUCTION"], // stock adjustments
   purchases: ["ADMIN", "PRODUCTION"], // record material received
   purchaseCancel: ["ADMIN"], // cancel a posted purchase
+  production: ["PRODUCTION", "ADMIN"], // start and complete production runs
+  productionCancel: ["ADMIN"], // cancel a production run
 };
 
 export function canEdit(role, area) {
@@ -51,13 +53,14 @@ export const NAV = {
   SALESMAN: [{ href: "/sales", label: "Orders" }],
   ADMIN: [
     { href: "/admin", label: "Home" },
+    { href: "/production", label: "Production" },
     { href: "/purchases", label: "Purchases" },
     { href: "/stock", label: "Stock" },
     { href: "/masters", label: "Masters" },
     { href: "/accounts", label: "Reports" },
   ],
   PRODUCTION: [
-    { href: "/production", label: "Home" },
+    { href: "/production", label: "Production runs" },
     { href: "/purchases", label: "Purchases" },
     { href: "/stock", label: "Stock" },
     { href: "/masters/boms", label: "BOM" },
@@ -65,6 +68,7 @@ export const NAV = {
   ],
   ACCOUNTANT: [
     { href: "/accounts", label: "Reports" },
+    { href: "/production", label: "Production" },
     { href: "/purchases", label: "Purchases" },
     { href: "/stock", label: "Stock" },
     { href: "/masters", label: "Masters" },
