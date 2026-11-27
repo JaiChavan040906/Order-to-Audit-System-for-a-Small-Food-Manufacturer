@@ -30,6 +30,7 @@ export const SECTION_ROLES = {
   "/masters": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
   "/stock": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
   "/purchases": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
+  "/costing": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
 };
 
 // Which roles may CHANGE data. Opening a page is not the same as editing it:
@@ -43,6 +44,8 @@ export const EDIT_ROLES = {
   production: ["PRODUCTION", "ADMIN"], // start and complete production runs
   productionCancel: ["ADMIN"], // cancel a production run
   sales: ["ADMIN"], // verify orders, raise invoices, record dispatch
+  costing: ["ADMIN", "PRODUCTION"], // labour, gas/power booked to a run
+  monthlyOverheads: ["ADMIN"], // rent, salaries shared over the month's output
 };
 
 export function canEdit(role, area) {
@@ -61,6 +64,7 @@ const PURCHASES = { href: "/purchases", label: "Purchases", icon: "truck" };
 const STOCK = { href: "/stock", label: "Stock", icon: "boxes" };
 const REPORTS = { href: "/accounts", label: "Reports", icon: "reports" };
 const MASTERS = { href: "/masters", label: "Masters", icon: "settings" };
+const COSTING = { href: "/costing", label: "Costing", icon: "calculator" };
 
 export const NAV = {
   SALESMAN: [
@@ -74,11 +78,11 @@ export const NAV = {
   ADMIN: [
     { items: [SALES_DESK, ORDERS, INVOICES] },
     { title: "Money", items: [PAYMENTS, OUTSTANDING] },
-    { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK] },
+    { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK, COSTING] },
     { title: "Office", items: [REPORTS, MASTERS] },
   ],
   PRODUCTION: [
-    { items: [PRODUCTION] },
+    { items: [PRODUCTION, COSTING] },
     { title: "Materials", items: [PURCHASES, STOCK] },
     {
       title: "Recipes",
@@ -90,13 +94,13 @@ export const NAV = {
   ],
   ACCOUNTANT: [
     { items: [REPORTS, INVOICES, PAYMENTS, OUTSTANDING] },
-    { title: "View", items: [PRODUCTION, PURCHASES, STOCK, MASTERS] },
+    { title: "View", items: [PRODUCTION, COSTING, PURCHASES, STOCK, MASTERS] },
   ],
   OWNER: [
     { items: [{ href: "/owner", label: "Dashboard", icon: "dashboard" }] },
     { title: "Sales", items: [SALES_DESK, ORDERS, INVOICES] },
     { title: "Money", items: [PAYMENTS, OUTSTANDING] },
-    { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK] },
+    { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK, COSTING] },
     { title: "Office", items: [REPORTS, MASTERS] },
   ],
 };

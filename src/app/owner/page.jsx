@@ -5,6 +5,9 @@ import { formatQty } from "@/lib/units";
 import { formatDate, istDayStart } from "@/lib/dates";
 import { orderTotals, ordersByDay, productionThisMonth, stockHealth, stockTotals } from "@/lib/overview";
 import { customerBalances } from "@/lib/receivablesDb";
+import { costingForPeriod } from "@/lib/costingDb";
+import { currentMonth } from "@/lib/dates";
+import { bpToPercent } from "@/lib/money";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import ColumnChart from "@/components/charts/ColumnChart";
 import StockHealth from "@/components/charts/StockHealth";
@@ -22,6 +25,8 @@ export default async function OwnerDashboard() {
     ordersByDay(14),
     customerBalances(),
   ]);
+  const costing = await costingForPeriod(currentMonth());
+  const costByItem = Object.fromEntries(costing.byProduct.map((p) => [p.item.id, p]));
   const owed = balances.filter((b) => b.total > 0).sort((a, b) => b.total - a.total);
   const owedTotal = owed.reduce((s, b) => s + b.total, 0);
   const overdueTotal = owed.reduce((s, b) => s + b.overdue, 0);
@@ -113,19 +118,26 @@ export default async function OwnerDashboard() {
         </Card>
         <Card title="Finished goods">
           <ul className="divide-y divide-slate-100">
-            {stock.finished.map((f) => (
-              <li key={f.item.id} className="flex items-center justify-between py-2.5 text-sm">
-                <Link href={`/stock/ledger/${f.item.id}`} className="font-medium hover:underline">{f.item.name}</Link>
-                <span className="text-right">
-                  <span className="block font-semibold tabular-nums">{formatQty(f.item, f.qty)}</span>
-                  <span className="text-xs text-slate-500">{formatINR(f.valuePaisa)}</span>
-                </span>
-              </li>
-            ))}
+            {stock.finished.map((f) => {
+              const c = costByItem[f.item.id];
+              return (
+                <li key={f.item.id} className="py-2.5 text-sm">
+                  <div className="flex items-center justify-between">
+                    <Link href={`/stock/ledger/${f.item.id}`} className="font-medium hover:underline">{f.item.name}</Link>
+                    <span className="font-semibold tabular-nums">{formatQty(f.item, f.qty)}</span>
+                  </div>
+                  {c?.perPacketPaisa != null ? (
+                    <Link href="/costing" className="mt-2 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 hover:bg-slate-100">
+                      <span><span className="block text-[11px] text-slate-500">Cost per packet</span><span className="font-semibold tabular-nums">{formatINR(c.perPacketPaisa)}</span></span>
+                      <span><span className="block text-[11px] text-slate-500">Margin</span><span className="font-semibold tabular-nums text-emerald-700">{formatINR(c.margin.marginPaisa)} ({bpToPercent(c.margin.marginBp)}%)</span></span>
+                    </Link>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-500">No completed run this month to cost.</p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
-          <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-            Cost per packet appears here once costing is built.
-          </p>
         </Card>
         </div>
       </div>

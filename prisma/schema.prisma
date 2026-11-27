@@ -52,6 +52,8 @@ model User {
   invoicesDispatched Invoice[]         @relation("InvoiceDispatchedBy")
   paymentsCreated    Payment[]         @relation("PaymentCreatedBy")
   creditNotesCreated CreditNote[]      @relation("CreditNoteCreatedBy")
+  runOverheads       RunOverhead[]     @relation("RunOverheadCreatedBy")
+  monthlyOverheads   MonthlyOverhead[] @relation("MonthlyOverheadCreatedBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -413,6 +415,7 @@ model ProductionRun {
   completedBy User?               @relation("RunCompletedBy", fields: [completedById], references: [id])
   cancelledBy User?               @relation("RunCancelledBy", fields: [cancelledById], references: [id])
   lines       ProductionRunLine[]
+  overheads   RunOverhead[]
 
   @@index([date])
 }
@@ -641,4 +644,51 @@ model CreditNote {
   invoice   Invoice  @relation(fields: [invoiceId], references: [id])
   customer  Customer @relation(fields: [customerId], references: [id])
   createdBy User     @relation("CreditNoteCreatedBy", fields: [createdById], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// Costing (module 9)
+//
+// Cost of a run = materials issued (weighted average, from the stock ledger)
+//               + overheads booked directly to the run (labour, gas/power)
+//               + its share of the month's general overheads (rent, salaries)
+// Cost per packet = that total / good packets produced.
+// ---------------------------------------------------------------------------
+
+enum OverheadKind {
+  LABOUR
+  POWER_FUEL // gas, electricity, diesel
+  PACKING
+  OTHER
+}
+
+// Overhead spent on one production run (benchmark: labour Rs 1,200, gas Rs 600).
+model RunOverhead {
+  id          Int          @id @default(autoincrement())
+  runId       Int
+  kind        OverheadKind
+  description String?
+  amountPaisa Int
+  createdById Int
+  createdAt   DateTime     @default(now())
+
+  run       ProductionRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  createdBy User          @relation("RunOverheadCreatedBy", fields: [createdById], references: [id])
+}
+
+// Overhead for a whole month that is not tied to one run (rent, supervisor
+// salary, maintenance). It is shared among the month's completed runs in
+// proportion to the good packets each produced.
+model MonthlyOverhead {
+  id          Int          @id @default(autoincrement())
+  month       String // "2026-11"
+  kind        OverheadKind
+  description String
+  amountPaisa Int
+  createdById Int
+  createdAt   DateTime     @default(now())
+
+  createdBy User @relation("MonthlyOverheadCreatedBy", fields: [createdById], references: [id])
+
+  @@index([month])
 }

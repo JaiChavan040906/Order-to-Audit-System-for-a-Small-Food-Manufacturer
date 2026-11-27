@@ -11,6 +11,8 @@ import CancelForm from "@/components/CancelForm";
 import { cancelRun, completeRun } from "../../actions";
 import { loadRun } from "../../data";
 import CompleteRunForm from "./CompleteRunForm";
+import RunCostCard from "./RunCostCard";
+import { costForRun } from "@/lib/costingDb";
 
 export const metadata = { title: "Production run | Production" };
 
@@ -27,6 +29,7 @@ export default async function RunPage({ params }) {
   if (!run) notFound();
 
   const { analysis } = run;
+  const cost = await costForRun(run);
   const item = run.outputItem;
   const inProgress = run.status === "IN_PROGRESS";
   const carton = item.extraUnits.find((u) => u.unitCode === "CTN");
@@ -125,7 +128,7 @@ export default async function RunPage({ params }) {
               </table>
             </div>
             <p className="mt-2 text-xs text-slate-500">
-              Costs use weighted average purchase rates. Labour and fuel are added in the costing report.
+              Costs use weighted average purchase rates. Labour and gas/power are added in "Cost of this run".
             </p>
           </Card>
 
@@ -148,6 +151,7 @@ export default async function RunPage({ params }) {
         </div>
 
         <div className="space-y-4">
+          <RunCostCard run={run} cost={cost} editable={canEdit(session.role, "costing")} />
           <Card>
             <h2 className="mb-2 font-semibold">Details</h2>
             <dl className="grid grid-cols-[7rem_1fr] gap-y-1 text-sm">

@@ -1,6 +1,6 @@
 // One place that maps the icon names used in menus and pages to icons.
 import {
-  AlertTriangle, BookOpen, Boxes, ClipboardList, Clock, Factory, FileText, LayoutDashboard,
+  AlertTriangle, BookOpen, Boxes, Calculator, ClipboardList, Clock, Factory, FileText, LayoutDashboard,
   List, Package, Plus, ReceiptText, Settings, ShoppingCart, Truck, Wallet,
 } from "lucide-react";
 
@@ -21,4 +21,5 @@ export const ICONS = {
   invoice: ReceiptText,
   wallet: Wallet,
   clock: Clock,
+  calculator: Calculator,
 };

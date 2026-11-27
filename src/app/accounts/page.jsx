@@ -14,8 +14,12 @@ export default function AccountsHome() {
     { href: `/stock${q}`, icon: "rows", title: "Stock ledger", text: "Every movement of an item and its source document (open an item from the summary)" },
     { href: `/purchases${q}`, icon: "truck", title: "Purchase register", text: "Supplier bills with taxable value and GST" },
     { href: `/production${q}`, icon: "factory", title: "Production report", text: "Planned vs actual consumption, yield and wastage" },
+    { href: `/costing${q}`, icon: "calculator", title: "Cost per packet", text: "Materials plus overheads per run and product, with margin" },
+    { href: `/admin/receivables`, icon: "clock", title: "Outstanding and ageing", text: "What each customer owes, by age, with statements" },
+    { href: `/admin/payments${q}`, icon: "wallet", title: "Collections", text: "Payments received, by mode" },
+    { href: `/admin/invoices${q}`, icon: "invoice", title: "Invoices", text: "GST tax invoices raised, with PDF" },
   ];
-  const coming = ["Sales register (customer-wise, product-wise)", "GST summary (GSTR-1 / GSTR-3B)", "Collections and outstanding with ageing", "Cost per packet"];
+  const coming = ["Sales register (customer-wise, product-wise)", "GST summary (GSTR-1 / GSTR-3B)", "Month-end pack (all reports in one download)"];
 
   return (
     <>

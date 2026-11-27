@@ -69,7 +69,8 @@ All test users share the password `demo123`.
 - [x] Module 6: salesman mobile orders with price list, live GST total, offline capture and sync, order status, customer-wise sales
 - [x] Module 7: order verification (edit, approve, reject), stock check with reservations, back-orders, GST invoice with PDF, share by WhatsApp/email, dispatch
 - [x] Module 8: payments with oldest-first allocation and advances, credit notes (invoice cancellation), outstanding with ageing, customer statement
-- [ ] Further modules: costing, reports
+- [x] Module 9: costing: overheads per run and per month, cost per packet and margin, costing report and CSV
+- [ ] Further modules: sales register, GST summary, month-end reports
 
 ## Benchmark results so far (section 5)
 
@@ -86,6 +87,7 @@ All test users share the password `demo123`.
 | Retailer A invoice (step 5) | Rs 7,500 + 187.50 + 187.50 = Rs 7,875 | INV/2026-27/0001: Rs 7,500.00 + CGST 187.50 + SGST 187.50 = Rs 7,875.00 |
 | Finished goods after Retailer A dispatch | 88 packets | 88 packets |
 | Retailer A outstanding after Rs 4,000 (step 7) | Rs 3,875 | RCPT/2026-27/0001 set against INV/2026-27/0001; outstanding Rs 3,875.00 (0-30 days) |
+| Cost per packet (step 8) | your figure, method stated | **Rs 31.14** per packet: materials Rs 4,055.00 + labour Rs 1,200 + gas/power Rs 600 = Rs 5,855.00 / 188 good packets. Margin Rs 18.86 (37.72%) at Rs 50. Weighted average cost; overheads booked to the run. With FIFO it would be Rs 30.90 (all 40 kg of flour from the Rs 42 opening stock). |
 | Distributor B order | shortage of 32 flagged; IGST if invoiced | "Short by 32 PKT" (88 available), IGST shown; suggests 1 batch |
 
 Also flagged: **pouches +3.19%** (194 used against 188 needed for 188 good
@@ -99,6 +101,18 @@ spice Rs 240 + pouches Rs 485 + cartons Rs 135), i.e. Rs 21.57 per good packet
 before labour and fuel.
 
 ## Design notes (so far)
+
+- **Costing.** Cost of a run = materials issued (weighted average, taken
+  straight from the stock ledger) + overheads booked to the run (labour,
+  gas/power, packing) + a share of the month's general overheads (rent,
+  salaries). Monthly overheads are shared among all runs completed that month
+  **in proportion to good packets produced**: simple to explain, and fair
+  for one product line where every packet takes about the same work. Shares
+  are split so they always add up to the paisa (largest remainder). Cost per
+  packet = total / **good** packets, so wastage raises the cost of each good
+  packet, which is what the owner needs to see. Finished-goods stock stays
+  valued at material cost in the ledger; overheads are reported in costing
+  rather than revaluing stock after the event.
 
 - **Payments and outstanding.** A payment (`RCPT/2026-27/0001`) is set
   against the customer's unpaid invoices oldest first (`PaymentAllocation`);

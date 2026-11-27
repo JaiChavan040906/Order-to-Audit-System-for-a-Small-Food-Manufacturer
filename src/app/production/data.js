@@ -6,6 +6,7 @@ import { analyseRun } from "@/lib/production";
 import { istDayEnd, istDayStart } from "@/lib/dates";
 
 const RUN_INCLUDE = {
+  overheads: { orderBy: { id: "asc" } },
   outputItem: { include: { extraUnits: true } },
   bom: { select: { name: true } },
   createdBy: { select: { name: true } },
