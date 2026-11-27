@@ -1,3 +1,9 @@
+# Runs the whole system: PostgreSQL + the app.
+#
+#   docker compose up --build
+#   open http://localhost:3000   (logins are in the README; password demo123)
+#
+# To start again from a clean benchmark:   docker compose down -v
 services:
   db:
     image: postgres:17-alpine
@@ -5,15 +11,28 @@ services:
       POSTGRES_USER: ota
       POSTGRES_PASSWORD: ota
       POSTGRES_DB: order_to_audit
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ota -d order_to_audit"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://ota:ota@db:5432/order_to_audit
+      # Change this for any real use. It signs the login cookies.
+      SESSION_SECRET: docker-demo-secret-please-change-0123456789abcdef
+      # Plain http on localhost: do not mark the login cookie https-only.
+      COOKIE_SECURE: "false"
+    ports:
+      # Open on http://localhost:3000. If 3000 is taken: APP_PORT=3200 docker compose up
+      - "${APP_PORT:-3000}:3000"
 
 volumes:
   pgdata:

@@ -36,7 +36,9 @@ export async function decryptSession(token) {
 
 export const cookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
+  // https-only cookie in production, unless COOKIE_SECURE=false (e.g. the
+  // Docker demo served over plain http).
+  secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : process.env.NODE_ENV === "production",
   sameSite: "lax",
   path: "/",
   maxAge: MAX_AGE_SECONDS,

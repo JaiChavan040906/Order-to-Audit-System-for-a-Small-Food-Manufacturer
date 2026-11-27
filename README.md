@@ -15,7 +15,22 @@ based production, ledger-based stock, costing and reports.
   doubles as the data model documentation.
 - **Tailwind CSS** and **lucide-react** icons for the screens: a sidebar on desktop, a menu drawer and (for salesmen) bottom tabs on phones.
 
-## Run it locally
+## Run it
+
+### With Docker (one command)
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:3000> and sign in with a test login below
+(if port 3000 is taken: `APP_PORT=3200 docker compose up --build`). The app
+container applies the database migrations and loads the benchmark seed data
+on start. Tested: build, migrations, seed, login, a salesman order, approval,
+GST invoice and its PDF, all inside the containers. To start the benchmark again from scratch:
+`docker compose down -v`, then `docker compose up --build`.
+
+### Without Docker
 
 Requirements: Node.js 20+.
 
@@ -301,6 +316,11 @@ set-off order is left to the accountant when filing.
   bar, and a hidden table for screen readers. Status (OK / Reorder soon /
   Reorder now) is always an icon plus a word, never colour alone.
 - Every section shows a loading skeleton while its data loads.
+
+## Design note
+
+See [docs/DESIGN.md](docs/DESIGN.md): data model (ER diagram), how stock and
+BOM consumption are computed, and the costing and valuation method.
 
 ## Known gaps
 
