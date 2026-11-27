@@ -30,14 +30,17 @@ enum Role {
 }
 
 model User {
-  id           Int        @id @default(autoincrement())
-  username     String     @unique
+  id           Int               @id @default(autoincrement())
+  username     String            @unique
   name         String
   passwordHash String
   role         Role
-  active       Boolean    @default(true)
-  createdAt    DateTime   @default(now())
+  active       Boolean           @default(true)
+  createdAt    DateTime          @default(now())
   customers    Customer[] // customers assigned to this salesman
+  movements    StockMovement[]
+  adjustments  StockAdjustment[]
+  auditLogs    AuditLog[]
 }
 
 // ---------------------------------------------------------------------------
@@ -104,11 +107,13 @@ model Item {
   active            Boolean  @default(true)
   createdAt         DateTime @default(now())
 
-  baseUnit    Unit       @relation("ItemBaseUnit", fields: [baseUnitCode], references: [code])
-  displayUnit Unit       @relation("ItemDisplayUnit", fields: [displayUnitCode], references: [code])
-  extraUnits  ItemUnit[]
-  boms        Bom[]      @relation("BomOutput")
-  usedInBoms  BomLine[]
+  baseUnit         Unit              @relation("ItemBaseUnit", fields: [baseUnitCode], references: [code])
+  displayUnit      Unit              @relation("ItemDisplayUnit", fields: [displayUnitCode], references: [code])
+  extraUnits       ItemUnit[]
+  boms             Bom[]             @relation("BomOutput")
+  usedInBoms       BomLine[]
+  stockMovements   StockMovement[]
+  stockAdjustments StockAdjustment[]
 }
 
 // Item-specific pack units, e.g. for Murukku 200 g: 1 CTN = 20 PKT.
@@ -193,4 +198,76 @@ model Supplier {
   phone     String?
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Stock ledger (module 3)
+//
+// Stock is NEVER a number someone overwrites. Every change is a row here,
+// and a balance is always SUM(qty) of an item's movements. Each row points
+// back to the document that caused it (sourceType + sourceId + sourceRef).
+// ---------------------------------------------------------------------------
+
+enum MovementSource {
+  OPENING // opening balance when the system goes live
+  PURCHASE // raw/packaging material received from a supplier
+  PRODUCTION_ISSUE // material issued to a production run
+  PRODUCTION_OUTPUT // finished packets produced by a run
+  SALE_DISPATCH // finished goods dispatched against an invoice
+  SALE_RETURN // goods returned by a customer (credit note)
+  ADJUSTMENT // physical count difference, damage, etc.
+}
+
+model StockMovement {
+  id          Int            @id @default(autoincrement())
+  itemId      Int
+  date        DateTime // business date of the movement
+  qty         Int // + into stock, - out of stock, in the item's base unit
+  valuePaisa  Int // + or - stock value moved (weighted average cost)
+  sourceType  MovementSource
+  sourceId    Int? // id of the purchase / run / invoice / adjustment
+  sourceRef   String // human reference, e.g. "ADJ-0001", "OPENING"
+  note        String?
+  createdById Int?
+  createdAt   DateTime       @default(now())
+
+  item      Item  @relation(fields: [itemId], references: [id])
+  createdBy User? @relation(fields: [createdById], references: [id])
+
+  @@index([itemId, date])
+  @@index([sourceType, sourceId])
+}
+
+// A manual stock correction, e.g. after a physical count. Always has a reason.
+model StockAdjustment {
+  id          Int      @id @default(autoincrement())
+  number      String   @unique // ADJ-0001
+  date        DateTime
+  itemId      Int
+  qty         Int // + found extra, - shortage/damage (base units)
+  reason      String
+  createdById Int
+  createdAt   DateTime @default(now())
+
+  item      Item @relation(fields: [itemId], references: [id])
+  createdBy User @relation(fields: [createdById], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// Audit trail: who changed what, when. Written by the server for every
+// create/edit/cancel of business documents.
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  action     String // CREATE, UPDATE, CANCEL, ...
+  entityType String // "StockAdjustment", "Invoice", "ProductionRun", ...
+  entityId   Int
+  details    Json? // before/after values or a summary
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
 }

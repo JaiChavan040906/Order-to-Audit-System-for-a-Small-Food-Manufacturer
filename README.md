@@ -35,9 +35,16 @@ Then, in another terminal:
 
 ```bash
 npm run db:migrate            # create the tables and generate the Prisma client
-npx prisma db seed            # load test users and the section 5 benchmark master data
+npx prisma db seed            # load test users, benchmark master data and opening stock
 npm run dev                   # open http://localhost:3000
-npm test                      # unit tests for quantity, money and GST maths
+npm test                      # unit tests for quantity, money, GST and stock maths
+```
+
+To rerun the benchmark from a clean database (this deletes all data in the
+local development database):
+
+```bash
+npm run db:reset
 ```
 
 ## Test logins
@@ -56,7 +63,7 @@ All test users share the password `demo123`.
 
 - [x] Module 1: project setup, login, five roles with role-based access
 - [x] Module 2: masters (items, units, BOM, customers, suppliers, company) and benchmark seed data
-- [ ] Module 3: stock ledger
+- [x] Module 3: stock ledger, opening stock, stock summary, item ledger, adjustments, CSV export, audit log
 - [ ] Further modules: purchases, production, orders, GST invoices, payments, costing, reports
 
 ## Design notes (so far)
@@ -76,6 +83,30 @@ All test users share the password `demo123`.
   standard quantity of each raw or packaging material per batch. Production
   runs will copy these planned quantities when they are recorded, so a later
   BOM edit never changes past variance.
+- **Stock is a ledger, never an overwritten number.** Every change is a row
+  in `StockMovement` (+ in, − out) with its source: `sourceType`
+  (OPENING, PURCHASE, PRODUCTION_ISSUE, PRODUCTION_OUTPUT, SALE_DISPATCH,
+  SALE_RETURN, ADJUSTMENT), `sourceId` and a readable `sourceRef`. A balance is
+  `SUM(qty)`; the stock summary shows opening + receipts − issues ± adjustments
+  = closing for any date range. `src/lib/stock.js` (`postMovement`) is the only
+  code that writes movements. It locks the item row (`SELECT ... FOR UPDATE`)
+  so two users cannot post against the same old balance, and refuses to take
+  out more than is in stock.
+- **Valuation: weighted average cost.** Receipts add their actual cost; issues
+  are valued at the current average (balance value / balance quantity), and the
+  value is stored on the movement, so closing value is also a plain sum.
+  Issuing the whole balance takes the whole remaining value, so rounding never
+  leaves stray paisa. We chose weighted average because it is the usual method
+  for small Indian manufacturers (and Tally's default), it smooths price
+  changes such as flour going from Rs 42 to Rs 45, and it needs no lot
+  tracking. Benchmark flour: (100 kg x Rs 42 + 60 kg x Rs 45) / 160 kg =
+  Rs 43.125/kg, so 40 kg issued = Rs 1,725.00. Movements are valued in the
+  order they are posted.
+- **Adjustments** (`StockAdjustment`, ADJ-0001...) are the only manual change to
+  stock. Each needs a reason, writes one ledger movement and one audit row, and
+  can never be edited or deleted; a mistake is undone by an opposite adjustment.
+- **Audit trail.** `AuditLog` records user, time, action and details. It is
+  written inside the same database transaction as the change it describes.
 - **Who can edit what.** `EDIT_ROLES` in `src/lib/roles.js`: only the admin edits
   items, customers and suppliers; admin and production supervisor edit BOMs;
   the accountant and owner can view masters but not change them.
@@ -94,5 +125,7 @@ All test users share the password `demo123`.
   for materials (flour 0%, oil and spices 5%, pouches and cartons 18%) are
   assumptions; they only affect purchase tax, not the benchmark numbers.
 - Murukku 200 g uses HSN 2106 90 99 (namkeen), an assumption for this exercise.
-- Opening stock is a stock movement, not master data, so it is loaded with the
-  stock ledger (module 3).
+- Opening stock is loaded as OPENING movements dated the 1st of the current
+  month. The brief gives no cost for the 50 opening packets of Murukku 200 g;
+  we value them at Rs 30.00 per packet. This affects only finished-goods stock
+  value, not any benchmark check.

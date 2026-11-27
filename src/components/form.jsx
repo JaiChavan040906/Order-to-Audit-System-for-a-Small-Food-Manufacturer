@@ -2,7 +2,32 @@
 
 // Form pieces shared by all edit screens. Errors come back from the server
 // action as { error, fieldErrors: { fieldName: "message" } }.
-import { useFormStatus } from "react-dom";
+import { createContext, startTransition, useContext } from "react";
+
+const PendingContext = createContext(false);
+
+// A <form> that sends its data to a server action WITHOUT React's automatic
+// reset afterwards. With <form action={...}>, React clears every field after
+// submitting, so a failed save would wipe what the user typed and leave
+// controlled dropdowns showing a blank choice. Here nothing is cleared:
+// on error the user just fixes the marked field and saves again.
+//
+//   const [state, formAction, pending] = useActionState(serverAction, null);
+//   <ActionForm formAction={formAction} pending={pending}>...</ActionForm>
+export function ActionForm({ formAction, pending, className, children }) {
+  function handleSubmit(event) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => formAction(formData));
+  }
+  return (
+    <PendingContext value={pending}>
+      <form onSubmit={handleSubmit} className={className}>
+        {children}
+      </form>
+    </PendingContext>
+  );
+}
 
 const inputClass =
   "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-base disabled:bg-slate-100 disabled:text-slate-500";
@@ -20,16 +45,10 @@ export function Field({ label, name, hint, error, children }) {
   );
 }
 
-// After a failed save, show what the user typed rather than the old value.
-function withSubmitted(props, state, name) {
-  if (props.value !== undefined || state?.values?.[name] === undefined) return props;
-  return { ...props, defaultValue: state.values[name] };
-}
-
 export function TextInput({ label, name, hint, state, ...props }) {
   return (
     <Field label={label} name={name} hint={hint} error={state?.fieldErrors?.[name]}>
-      <input id={name} name={name} className={inputClass} {...withSubmitted(props, state, name)} />
+      <input id={name} name={name} className={inputClass} {...props} />
     </Field>
   );
 }
@@ -38,7 +57,7 @@ export function TextInput({ label, name, hint, state, ...props }) {
 export function SelectInput({ label, name, hint, state, options, ...props }) {
   return (
     <Field label={label} name={name} hint={hint} error={state?.fieldErrors?.[name]}>
-      <select id={name} name={name} className={inputClass} {...withSubmitted(props, state, name)}>
+      <select id={name} name={name} className={inputClass} {...props}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -59,7 +78,7 @@ export function FormError({ state }) {
 }
 
 export function SubmitButton({ children = "Save" }) {
-  const { pending } = useFormStatus();
+  const pending = useContext(PendingContext);
   return (
     <button
       type="submit"

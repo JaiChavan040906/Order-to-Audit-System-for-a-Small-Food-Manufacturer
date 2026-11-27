@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FormError, SelectInput, SubmitButton, TextInput } from "@/components/form";
+import { ActionForm, FormError, SelectInput, SubmitButton, TextInput } from "@/components/form";
 import { ButtonLink, Card } from "@/components/ui";
 
 // Display units allowed for each storage (base) unit.
@@ -14,14 +14,14 @@ const DISPLAY_UNITS = {
 
 // `item` holds the current values already formatted as text, or is empty for a new item.
 export default function ItemForm({ action, item = {} }) {
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, pending] = useActionState(action, null);
   const [type, setType] = useState(item.type ?? "RAW");
   const [baseUnit, setBaseUnit] = useState(item.baseUnitCode ?? "G");
   const isEdit = Boolean(item.id);
 
   return (
     <Card className="max-w-2xl">
-      <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+      <ActionForm formAction={formAction} pending={pending} className="grid gap-4 sm:grid-cols-2">
         <TextInput label="Code" name="code" state={state} defaultValue={item.code} required placeholder="FLOUR" />
         <TextInput label="Name" name="name" state={state} defaultValue={item.name} required />
 
@@ -110,7 +110,7 @@ export default function ItemForm({ action, item = {} }) {
             <ButtonLink href="/masters/items" variant="secondary">Cancel</ButtonLink>
           </div>
         </div>
-      </form>
+      </ActionForm>
     </Card>
   );
 }

@@ -1,13 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FormError, SelectInput, SubmitButton, TextInput } from "@/components/form";
+import { ActionForm, FormError, SelectInput, SubmitButton, TextInput } from "@/components/form";
 import { ButtonLink, Card } from "@/components/ui";
 
 // materials = [{ id, name, displayUnitCode, units: ["KG", "G"] }]
 // bom.lines = [{ materialId, qty, unit }] with qty already as text.
 export default function BomForm({ action, bom = {}, products, materials }) {
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, pending] = useActionState(action, null);
   const [lines, setLines] = useState(
     bom.lines?.length ? bom.lines : [{ materialId: "", qty: "", unit: "" }]
   );
@@ -20,7 +20,7 @@ export default function BomForm({ action, bom = {}, products, materials }) {
 
   return (
     <Card className="max-w-3xl">
-      <form action={formAction} className="space-y-4">
+      <ActionForm formAction={formAction} pending={pending} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <TextInput label="BOM name" name="name" state={state} defaultValue={bom.name} required />
@@ -129,7 +129,7 @@ export default function BomForm({ action, bom = {}, products, materials }) {
           <SubmitButton>{bom.id ? "Save BOM" : "Create BOM"}</SubmitButton>
           <ButtonLink href="/masters/boms" variant="secondary">Cancel</ButtonLink>
         </div>
-      </form>
+      </ActionForm>
     </Card>
   );
 }

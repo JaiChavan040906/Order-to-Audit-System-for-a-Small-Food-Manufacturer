@@ -32,14 +32,8 @@ function attempt(errors, field, fn) {
   }
 }
 
-// React resets a form after it is submitted, so we send the typed values back
-// and the inputs show them again instead of losing the user's work.
-function failed(errors, formData) {
-  const values = {};
-  for (const [key, value] of formData.entries()) {
-    if (typeof value === "string" && !key.startsWith("$")) values[key] = value;
-  }
-  return { error: "Please fix the highlighted fields.", fieldErrors: errors, values };
+function failed(errors) {
+  return { error: "Please fix the highlighted fields.", fieldErrors: errors };
 }
 
 function isUniqueCodeError(e) {
@@ -129,7 +123,7 @@ export async function saveItem(itemId, _prevState, formData) {
     );
   }
 
-  if (Object.keys(errors).length) return failed(errors, formData);
+  if (Object.keys(errors).length) return failed(errors);
 
   const data = {
     code, name, type, baseUnitCode, displayUnitCode, hsnCode, gstRateBp,
@@ -154,7 +148,7 @@ export async function saveItem(itemId, _prevState, formData) {
       }
     });
   } catch (e) {
-    if (isUniqueCodeError(e)) return failed({ code: "This code is already used" }, formData);
+    if (isUniqueCodeError(e)) return failed({ code: "This code is already used" });
     throw e;
   }
 
@@ -200,7 +194,7 @@ export async function saveCustomer(customerId, _prevState, formData) {
     else salesmanId = salesman.id;
   }
 
-  if (Object.keys(errors).length) return failed(errors, formData);
+  if (Object.keys(errors).length) return failed(errors);
 
   const data = {
     code, name, type, gstin, stateCode, phone, email, creditDays, salesmanId,
@@ -212,7 +206,7 @@ export async function saveCustomer(customerId, _prevState, formData) {
     if (customerId) await db.customer.update({ where: { id: customerId }, data });
     else await db.customer.create({ data });
   } catch (e) {
-    if (isUniqueCodeError(e)) return failed({ code: "This code is already used" }, formData);
+    if (isUniqueCodeError(e)) return failed({ code: "This code is already used" });
     throw e;
   }
 
@@ -244,7 +238,7 @@ export async function saveSupplier(supplierId, _prevState, formData) {
   const phone = f("phone") || null;
   if (phone && !PHONE_RE.test(phone)) errors.phone = "Enter a valid phone number";
 
-  if (Object.keys(errors).length) return failed(errors, formData);
+  if (Object.keys(errors).length) return failed(errors);
 
   const data = {
     code, name, gstin, stateCode, phone,
@@ -256,7 +250,7 @@ export async function saveSupplier(supplierId, _prevState, formData) {
     if (supplierId) await db.supplier.update({ where: { id: supplierId }, data });
     else await db.supplier.create({ data });
   } catch (e) {
-    if (isUniqueCodeError(e)) return failed({ code: "This code is already used" }, formData);
+    if (isUniqueCodeError(e)) return failed({ code: "This code is already used" });
     throw e;
   }
 
@@ -322,7 +316,7 @@ export async function saveBom(bomId, _prevState, formData) {
     errors.lines = "Add at least one material";
   }
 
-  if (Object.keys(errors).length) return failed(errors, formData);
+  if (Object.keys(errors).length) return failed(errors);
 
   const data = {
     name, batchOutputQty, toleranceBp,

@@ -4,13 +4,14 @@
 // Every record is upserted by its unique code, so the seed can be rerun
 // safely. All companies, GSTINs and people here are invented dummy data.
 //
-// Opening stock (flour 100 kg @ Rs 42 and so on) is a stock movement, not a
-// master record, so it is loaded together with the stock ledger (module 3).
+// Opening stock (flour 100 kg @ Rs 42 and so on) is loaded as OPENING
+// movements in the stock ledger, dated the 1st of the current month.
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { UNITS } from "../src/lib/units.js";
+import { currentMonth, istDayStart } from "../src/lib/dates.js";
 
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -84,6 +85,20 @@ const SUPPLIERS = [
   { code: "SUP-PACK", name: "Supplier B (packaging)", gstin: "33AAACP2222D1Z2", stateCode: "33", address: "Coimbatore, Tamil Nadu", phone: "9000000012" },
 ];
 
+// Opening stock from section 5. qty in base units, rate in paisa per base unit
+// group: value = qty x rate exactly (flour: 100 kg x Rs 42 = Rs 4,200).
+// The brief gives no cost for the 50 opening packets of Murukku; we assume
+// Rs 30.00 per packet (last month's cost). It does not affect the benchmark
+// checks, only the stock value of finished goods.
+const OPENING_STOCK = [
+  { code: "FLOUR", qty: 100000, valuePaisa: 100 * 4200 }, // 100 kg @ Rs 42/kg
+  { code: "OIL", qty: 30000, valuePaisa: 30 * 14000 }, // 30 L @ Rs 140/L
+  { code: "SPICE", qty: 5000, valuePaisa: 5 * 20000 }, // 5 kg @ Rs 200/kg
+  { code: "POUCH200", qty: 500, valuePaisa: 500 * 250 }, // 500 @ Rs 2.50
+  { code: "CARTON20", qty: 30, valuePaisa: 30 * 1500 }, // 30 @ Rs 15
+  { code: "MUR200", qty: 50, valuePaisa: 50 * 3000 }, // 50 packets @ Rs 30 (assumed)
+];
+
 // ---------------------------------------------------------------------------
 // Loaders
 // ---------------------------------------------------------------------------
@@ -155,16 +170,45 @@ async function seedParties() {
   }
 }
 
+// Opening stock is only added to an item that has no movements yet. Once
+// transactions exist, rerunning the seed leaves the ledger alone; use
+// `npm run db:reset` to start the benchmark again from scratch.
+async function seedOpeningStock() {
+  const date = istDayStart(currentMonth().from);
+  const admin = await db.user.findUnique({ where: { username: "admin" } });
+  let added = 0;
+  for (const o of OPENING_STOCK) {
+    const item = await db.item.findUnique({ where: { code: o.code } });
+    const hasMovements = await db.stockMovement.count({ where: { itemId: item.id } });
+    if (hasMovements) continue;
+    await db.stockMovement.create({
+      data: {
+        itemId: item.id,
+        date,
+        qty: o.qty,
+        valuePaisa: o.valuePaisa,
+        sourceType: "OPENING",
+        sourceRef: "OPENING",
+        note: "Opening balance (section 5 benchmark)",
+        createdById: admin.id,
+      },
+    });
+    added++;
+  }
+  return added;
+}
+
 async function main() {
   await seedUsers();
   await seedCompanyAndUnits();
   await seedItems();
   await seedBoms();
   await seedParties();
+  const opening = await seedOpeningStock();
   console.log(
     `Seeded ${USERS.length} users, ${UNITS.length} units, ${ITEMS.length} items, ` +
-      `${BOMS.length} BOM, ${CUSTOMERS.length} customers, ${SUPPLIERS.length} suppliers. ` +
-      `Test password: ${TEST_PASSWORD}`
+      `${BOMS.length} BOM, ${CUSTOMERS.length} customers, ${SUPPLIERS.length} suppliers, ` +
+      `opening stock for ${opening} items. Test password: ${TEST_PASSWORD}`
   );
 }
 

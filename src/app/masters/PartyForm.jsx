@@ -3,7 +3,7 @@
 // One form for customers and suppliers: they share most fields.
 // kind = "customer" adds type, credit days, email and salesman.
 import { useActionState } from "react";
-import { FormError, SelectInput, SubmitButton, TextInput } from "@/components/form";
+import { ActionForm, FormError, SelectInput, SubmitButton, TextInput } from "@/components/form";
 import { ButtonLink, Card } from "@/components/ui";
 import { STATES } from "@/lib/gst";
 
@@ -15,13 +15,13 @@ const STATE_OPTIONS = [
 ];
 
 export default function PartyForm({ kind, action, party = {}, salesmen = [] }) {
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, pending] = useActionState(action, null);
   const isCustomer = kind === "customer";
   const backHref = isCustomer ? "/masters/customers" : "/masters/suppliers";
 
   return (
     <Card className="max-w-2xl">
-      <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+      <ActionForm formAction={formAction} pending={pending} className="grid gap-4 sm:grid-cols-2">
         <TextInput label="Code" name="code" state={state} defaultValue={party.code} required />
         <TextInput label="Name" name="name" state={state} defaultValue={party.name} required />
 
@@ -88,7 +88,7 @@ export default function PartyForm({ kind, action, party = {}, salesmen = [] }) {
             <ButtonLink href={backHref} variant="secondary">Cancel</ButtonLink>
           </div>
         </div>
-      </form>
+      </ActionForm>
     </Card>
   );
 }
