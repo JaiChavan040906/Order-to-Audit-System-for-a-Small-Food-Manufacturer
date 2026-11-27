@@ -1,6 +1,12 @@
 // Database schema for the Order-to-Audit system.
-// Module 1: users and roles. Later modules add masters, stock ledger,
-// production, sales, payments and costing.
+//
+// Conventions used everywhere:
+//   * Money is stored as whole paisa in Int columns (₹45.00 -> 4500).
+//     No floats, so totals never drift.
+//   * Quantities are stored as whole numbers of the item's BASE unit:
+//     grams for solids, millilitres for liquids, pieces/packets for counts.
+//     40 kg flour -> 40000, 10.5 L oil -> 10500. Again, no floats.
+//   * Percentages (GST, tolerance) are stored in basis points: 5% -> 500.
 
 generator client {
   provider = "prisma-client-js"
@@ -9,6 +15,10 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ---------------------------------------------------------------------------
+// Users and roles (module 1)
+// ---------------------------------------------------------------------------
 
 // The five roles from section 3 of the problem statement.
 enum Role {
@@ -20,11 +30,167 @@ enum Role {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  username     String   @unique
+  id           Int        @id @default(autoincrement())
+  username     String     @unique
   name         String
   passwordHash String
   role         Role
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  customers    Customer[] // customers assigned to this salesman
+}
+
+// ---------------------------------------------------------------------------
+// Company (the factory itself). Single row; its state decides CGST+SGST vs IGST.
+// ---------------------------------------------------------------------------
+
+model Company {
+  id        Int     @id @default(1)
+  name      String
+  gstin     String
+  stateCode String // GST state code, e.g. "33" = Tamil Nadu
+  address   String
+  phone     String?
+  email     String?
+}
+
+// ---------------------------------------------------------------------------
+// Units of measure
+// ---------------------------------------------------------------------------
+
+// MASS units convert to grams, VOLUME to millilitres, COUNT to pieces.
+enum Dimension {
+  MASS
+  VOLUME
+  COUNT
+}
+
+// Global units. factorToBase says how many base units one of this unit is:
+//   G = 1, KG = 1000, ML = 1, L = 1000, PCS = 1, PKT = 1.
+model Unit {
+  code         String    @id // "KG", "G", "L", "ML", "PCS", "PKT", "CTN"
+  name         String
+  dimension    Dimension
+  factorToBase Int // 0 for item-specific units such as CTN (see ItemUnit)
+
+  itemsBase    Item[]     @relation("ItemBaseUnit")
+  itemsDisplay Item[]     @relation("ItemDisplayUnit")
+  itemUnits    ItemUnit[] @relation("ItemUnitUnit")
+}
+
+// ---------------------------------------------------------------------------
+// Items: raw materials, packaging and finished goods share one table, because
+// they all live in the same stock ledger.
+// ---------------------------------------------------------------------------
+
+enum ItemType {
+  RAW // flour, oil, spice mix
+  PACKAGING // pouches, cartons, labels
+  FINISHED // packed products, e.g. Murukku 200 g
+}
+
+model Item {
+  id                Int      @id @default(autoincrement())
+  code              String   @unique // short code, e.g. "FLOUR", "MUR200"
+  name              String
+  type              ItemType
+  baseUnitCode      String // how quantities are stored: G, ML, PCS or PKT
+  displayUnitCode   String // how quantities are shown/entered: KG, L, PCS, PKT
+  hsnCode           String?
+  gstRateBp         Int      @default(0) // GST rate in basis points (500 = 5%)
+  sellingPricePaisa Int? // finished goods only, price before tax
+  packWeightGrams   Int? // finished goods only, net weight of one packet
+  reorderLevel      Int? // in base units; used later for low-stock alerts
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+
+  baseUnit    Unit       @relation("ItemBaseUnit", fields: [baseUnitCode], references: [code])
+  displayUnit Unit       @relation("ItemDisplayUnit", fields: [displayUnitCode], references: [code])
+  extraUnits  ItemUnit[]
+  boms        Bom[]      @relation("BomOutput")
+  usedInBoms  BomLine[]
+}
+
+// Item-specific pack units, e.g. for Murukku 200 g: 1 CTN = 20 PKT.
+// factor = how many base units of the item one of these units holds.
+model ItemUnit {
+  itemId   Int
+  unitCode String
+  factor   Int
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  unit Unit @relation("ItemUnitUnit", fields: [unitCode], references: [code])
+
+  @@id([itemId, unitCode])
+}
+
+// ---------------------------------------------------------------------------
+// Bill of Materials (recipe). One batch of the output item uses the listed
+// materials and is expected to give `batchOutputQty` packets.
+// ---------------------------------------------------------------------------
+
+model Bom {
+  id             Int      @id @default(autoincrement())
+  outputItemId   Int
+  name           String // e.g. "Murukku 200 g - standard batch"
+  batchOutputQty Int // expected packets per batch (yield), in base units
+  toleranceBp    Int      @default(300) // variance allowed before a flag, 300 = 3%
+  active         Boolean  @default(true)
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  outputItem Item      @relation("BomOutput", fields: [outputItemId], references: [id])
+  lines      BomLine[]
+}
+
+model BomLine {
+  id             Int @id @default(autoincrement())
+  bomId          Int
+  materialItemId Int
+  qtyPerBatch    Int // standard quantity per batch, in the material's base unit
+
+  bom      Bom  @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  material Item @relation(fields: [materialItemId], references: [id])
+
+  @@unique([bomId, materialItemId])
+}
+
+// ---------------------------------------------------------------------------
+// Parties
+// ---------------------------------------------------------------------------
+
+enum CustomerType {
+  RETAILER
+  DISTRIBUTOR
+}
+
+model Customer {
+  id         Int          @id @default(autoincrement())
+  code       String       @unique
+  name       String
+  type       CustomerType
+  gstin      String? // optional: small retailers may be unregistered
+  stateCode  String // place of supply -> CGST+SGST or IGST
+  address    String?
+  phone      String?
+  email      String?
+  creditDays Int          @default(30)
+  salesmanId Int? // salesman who visits this customer
+  active     Boolean      @default(true)
+  createdAt  DateTime     @default(now())
+
+  salesman User? @relation(fields: [salesmanId], references: [id])
+}
+
+model Supplier {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  name      String
+  gstin     String?
+  stateCode String
+  address   String?
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
 }

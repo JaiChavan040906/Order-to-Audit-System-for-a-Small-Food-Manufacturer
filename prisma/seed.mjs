@@ -1,19 +1,29 @@
-// Seed script: loads test users (one per role).
+// Seed script: loads test users and the section 5 benchmark master data.
 // Run with:  npx prisma db seed
-// Later modules will add the section 5 benchmark master data here.
+//
+// Every record is upserted by its unique code, so the seed can be rerun
+// safely. All companies, GSTINs and people here are invented dummy data.
+//
+// Opening stock (flour 100 kg @ Rs 42 and so on) is a stock movement, not a
+// master record, so it is loaded together with the stock ledger (module 3).
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { UNITS } from "../src/lib/units.js";
 
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
+// ---------------------------------------------------------------------------
+// Data
+// ---------------------------------------------------------------------------
+
 // Test logins for the demo. All share one password; see README.
 const TEST_PASSWORD = "demo123";
 
-const users = [
+const USERS = [
   { username: "salesman.a", name: "Salesman A", role: "SALESMAN" },
   { username: "salesman.b", name: "Salesman B", role: "SALESMAN" },
   { username: "admin", name: "Factory Admin", role: "ADMIN" },
@@ -22,17 +32,140 @@ const users = [
   { username: "owner", name: "Owner", role: "OWNER" },
 ];
 
-async function main() {
+const COMPANY = {
+  name: "Sample Snacks Private Limited",
+  gstin: "33AABCS1234K1Z5",
+  stateCode: "33", // Tamil Nadu: the factory's state decides CGST+SGST vs IGST
+  address: "Plot 12, Industrial Estate, Tiruchirappalli, Tamil Nadu 620015",
+  phone: "0431-0000000",
+  email: "accounts@samplesnacks.example",
+};
+
+// Quantities in base units (g, ml, pcs, pkt). Money in paisa. GST in basis points.
+// HSN codes and GST rates for materials are assumptions for this exercise;
+// the brief fixes only the finished product's GST at 5%.
+const ITEMS = [
+  { code: "FLOUR", name: "Flour", type: "RAW", baseUnitCode: "G", displayUnitCode: "KG", hsnCode: "1102", gstRateBp: 0, reorderLevel: 50000 },
+  { code: "OIL", name: "Cooking oil", type: "RAW", baseUnitCode: "ML", displayUnitCode: "L", hsnCode: "1512", gstRateBp: 500, reorderLevel: 15000 },
+  { code: "SPICE", name: "Salt and spice mix", type: "RAW", baseUnitCode: "G", displayUnitCode: "KG", hsnCode: "0910", gstRateBp: 500, reorderLevel: 2000 },
+  { code: "POUCH200", name: "200 g pouch", type: "PACKAGING", baseUnitCode: "PCS", displayUnitCode: "PCS", hsnCode: "3923", gstRateBp: 1800, reorderLevel: 300 },
+  { code: "CARTON20", name: "Carton (holds 20 packets)", type: "PACKAGING", baseUnitCode: "PCS", displayUnitCode: "PCS", hsnCode: "4819", gstRateBp: 1800, reorderLevel: 20 },
+  {
+    code: "MUR200", name: "Murukku 200 g", type: "FINISHED", baseUnitCode: "PKT", displayUnitCode: "PKT",
+    hsnCode: "21069099", gstRateBp: 500, sellingPricePaisa: 5000, packWeightGrams: 200, reorderLevel: 100,
+    extraUnits: [{ unitCode: "CTN", factor: 20 }], // 1 carton = 20 packets
+  },
+];
+
+// One batch of Murukku 200 g, expected to give 200 packets (section 5).
+const BOMS = [
+  {
+    outputCode: "MUR200",
+    name: "Murukku 200 g - standard batch",
+    batchOutputQty: 200,
+    toleranceBp: 300, // flag variance beyond 3%
+    lines: [
+      { materialCode: "FLOUR", qtyPerBatch: 40000 }, // 40 kg
+      { materialCode: "OIL", qtyPerBatch: 10000 }, // 10 L
+      { materialCode: "SPICE", qtyPerBatch: 1200 }, // 1.2 kg
+      { materialCode: "POUCH200", qtyPerBatch: 200 }, // 200 pieces
+      { materialCode: "CARTON20", qtyPerBatch: 10 }, // 10 pieces
+    ],
+  },
+];
+
+const CUSTOMERS = [
+  { code: "RET-A", name: "Retailer A", type: "RETAILER", gstin: "33AAACR1234A1Z5", stateCode: "33", address: "Main Bazaar, Tiruchirappalli, Tamil Nadu", phone: "9000000001", creditDays: 15, salesman: "salesman.a" },
+  { code: "DIST-B", name: "Distributor B", type: "DISTRIBUTOR", gstin: "29AAACD5678B1Z3", stateCode: "29", address: "Industrial Area, Bengaluru, Karnataka", phone: "9000000002", creditDays: 30, salesman: "salesman.b" },
+];
+
+const SUPPLIERS = [
+  { code: "SUP-FLOUR", name: "Supplier A (flour mill)", gstin: "33AAACF1111C1Z1", stateCode: "33", address: "Thanjavur, Tamil Nadu", phone: "9000000011" },
+  { code: "SUP-PACK", name: "Supplier B (packaging)", gstin: "33AAACP2222D1Z2", stateCode: "33", address: "Coimbatore, Tamil Nadu", phone: "9000000012" },
+];
+
+// ---------------------------------------------------------------------------
+// Loaders
+// ---------------------------------------------------------------------------
+
+async function seedUsers() {
   const passwordHash = await bcrypt.hash(TEST_PASSWORD, 10);
-  for (const u of users) {
-    // upsert = create if missing, update if present, so the seed can be rerun.
+  for (const u of USERS) {
     await db.user.upsert({
       where: { username: u.username },
       update: { name: u.name, role: u.role, passwordHash, active: true },
       create: { ...u, passwordHash },
     });
   }
-  console.log(`Seeded ${users.length} users (password: ${TEST_PASSWORD})`);
+}
+
+async function seedCompanyAndUnits() {
+  await db.company.upsert({ where: { id: 1 }, update: COMPANY, create: { id: 1, ...COMPANY } });
+  for (const u of UNITS) {
+    await db.unit.upsert({ where: { code: u.code }, update: u, create: u });
+  }
+}
+
+async function seedItems() {
+  for (const { extraUnits = [], ...item } of ITEMS) {
+    const saved = await db.item.upsert({ where: { code: item.code }, update: item, create: item });
+    for (const eu of extraUnits) {
+      await db.itemUnit.upsert({
+        where: { itemId_unitCode: { itemId: saved.id, unitCode: eu.unitCode } },
+        update: { factor: eu.factor },
+        create: { itemId: saved.id, ...eu },
+      });
+    }
+  }
+}
+
+async function seedBoms() {
+  const items = Object.fromEntries((await db.item.findMany()).map((i) => [i.code, i]));
+  for (const bom of BOMS) {
+    const data = {
+      outputItemId: items[bom.outputCode].id,
+      name: bom.name,
+      batchOutputQty: bom.batchOutputQty,
+      toleranceBp: bom.toleranceBp,
+    };
+    // Replace the lines each time so a rerun always matches the data above.
+    const existing = await db.bom.findFirst({ where: { name: bom.name } });
+    const saved = existing
+      ? await db.bom.update({ where: { id: existing.id }, data })
+      : await db.bom.create({ data });
+    await db.bomLine.deleteMany({ where: { bomId: saved.id } });
+    await db.bomLine.createMany({
+      data: bom.lines.map((l) => ({
+        bomId: saved.id,
+        materialItemId: items[l.materialCode].id,
+        qtyPerBatch: l.qtyPerBatch,
+      })),
+    });
+  }
+}
+
+async function seedParties() {
+  const users = Object.fromEntries((await db.user.findMany()).map((u) => [u.username, u]));
+  for (const { salesman, ...c } of CUSTOMERS) {
+    const data = { ...c, salesmanId: users[salesman].id };
+    await db.customer.upsert({ where: { code: c.code }, update: data, create: data });
+  }
+  for (const s of SUPPLIERS) {
+    await db.supplier.upsert({ where: { code: s.code }, update: s, create: s });
+  }
+}
+
+async function main() {
+  await seedUsers();
+  await seedCompanyAndUnits();
+  await seedItems();
+  await seedBoms();
+  await seedParties();
+  console.log(
+    `Seeded ${USERS.length} users, ${UNITS.length} units, ${ITEMS.length} items, ` +
+      `${BOMS.length} BOM, ${CUSTOMERS.length} customers, ${SUPPLIERS.length} suppliers. ` +
+      `Test password: ${TEST_PASSWORD}`
+  );
 }
 
 main()

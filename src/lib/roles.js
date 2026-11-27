@@ -20,13 +20,51 @@ export const ROLE_HOME = {
   OWNER: "/owner",
 };
 
-// Which roles may open each section. The owner can look at everything.
+// Which roles may OPEN each section. The owner can look at everything.
 export const SECTION_ROLES = {
   "/sales": ["SALESMAN", "OWNER"],
   "/admin": ["ADMIN", "OWNER"],
   "/production": ["PRODUCTION", "OWNER"],
   "/accounts": ["ACCOUNTANT", "ADMIN", "OWNER"],
   "/owner": ["OWNER"],
+  "/masters": ["ADMIN", "PRODUCTION", "ACCOUNTANT", "OWNER"],
+};
+
+// Which roles may CHANGE data. Opening a page is not the same as editing it:
+// the accountant and owner can read masters but not change them.
+export const EDIT_ROLES = {
+  masters: ["ADMIN"], // items, customers, suppliers
+  bom: ["ADMIN", "PRODUCTION"], // recipes
+};
+
+export function canEdit(role, area) {
+  return EDIT_ROLES[area].includes(role);
+}
+
+// Menu shown in the header for each role.
+export const NAV = {
+  SALESMAN: [{ href: "/sales", label: "Orders" }],
+  ADMIN: [
+    { href: "/admin", label: "Home" },
+    { href: "/masters", label: "Masters" },
+    { href: "/accounts", label: "Reports" },
+  ],
+  PRODUCTION: [
+    { href: "/production", label: "Home" },
+    { href: "/masters/boms", label: "BOM" },
+    { href: "/masters/items", label: "Items" },
+  ],
+  ACCOUNTANT: [
+    { href: "/accounts", label: "Reports" },
+    { href: "/masters", label: "Masters" },
+  ],
+  OWNER: [
+    { href: "/owner", label: "Dashboard" },
+    { href: "/admin", label: "Sales desk" },
+    { href: "/production", label: "Production" },
+    { href: "/accounts", label: "Reports" },
+    { href: "/masters", label: "Masters" },
+  ],
 };
 
 export function sectionFor(pathname) {
