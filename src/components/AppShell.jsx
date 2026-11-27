@@ -1,43 +1,34 @@
-// Common frame for every logged-in screen: header with the user's name,
-// role, a menu for that role and a logout button. Works on a phone too.
-import Link from "next/link";
+// Frame for every signed-in screen: sidebar (desktop) or top bar and menu
+// (phone), a desktop top bar with alerts, then the page.
 import { logout } from "@/app/login/actions";
 import { NAV, ROLE_LABELS } from "@/lib/roles";
+import { alertsFor } from "@/lib/overview";
+import Sidebar from "./Sidebar";
+import TopBar from "./TopBar";
 
-export default function AppShell({ session, title, children }) {
-  const links = NAV[session.role] ?? [];
+const TODAY = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric",
+});
 
+export default async function AppShell({ session, title, children }) {
+  const isSalesman = session.role === "SALESMAN";
+  const alerts = isSalesman ? [] : await alertsFor(session.role);
   return (
     <div className="min-h-screen">
-      <header className="bg-emerald-800 text-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <div>
-            <p className="text-lg font-semibold leading-tight">{title}</p>
-            <p className="text-xs text-emerald-100">
-              {session.name} · {ROLE_LABELS[session.role]}
-            </p>
-          </div>
-          <form action={logout}>
-            <button className="rounded-md border border-emerald-200 px-3 py-1.5 text-sm hover:bg-emerald-700">
-              Log out
-            </button>
-          </form>
-        </div>
-        {links.length > 1 && (
-          <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 pb-2 text-sm">
-            {links.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="whitespace-nowrap rounded-md px-3 py-1.5 text-emerald-50 hover:bg-emerald-700"
-              >
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-        )}
-      </header>
-      <main className="mx-auto max-w-6xl p-4">{children}</main>
+      <Sidebar
+        groups={NAV[session.role] ?? []}
+        name={session.name}
+        roleLabel={ROLE_LABELS[session.role]}
+        logoutAction={logout}
+        isSalesman={isSalesman}
+        alerts={alerts}
+      />
+      <div className="lg:pl-64">
+        {!isSalesman && <TopBar section={title} today={TODAY.format(new Date())} alerts={alerts} />}
+        <main className={`mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-7 ${isSalesman ? "pb-28 lg:pb-8" : ""}`}>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

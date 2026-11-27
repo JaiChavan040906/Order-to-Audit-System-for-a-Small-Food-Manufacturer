@@ -30,12 +30,12 @@ export function ActionForm({ formAction, pending, className, children }) {
 }
 
 const inputClass =
-  "mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-base disabled:bg-slate-100 disabled:text-slate-500";
+  "mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-base shadow-sm disabled:bg-slate-100 disabled:text-slate-500 sm:text-sm";
 
 export function Field({ label, name, hint, error, children }) {
   return (
     <div>
-      <label htmlFor={name} className="block text-sm font-medium">
+      <label htmlFor={name} className="block text-sm font-medium text-slate-700">
         {label}
       </label>
       {children}
@@ -71,7 +71,7 @@ export function SelectInput({ label, name, hint, state, options, ...props }) {
 export function FormError({ state }) {
   if (!state?.error) return null;
   return (
-    <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+    <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {state.error}
     </p>
   );
@@ -83,7 +83,7 @@ export function SubmitButton({ children = "Save" }) {
     <button
       type="submit"
       disabled={pending}
-      className="rounded-md bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+      className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-60"
     >
       {pending ? "Saving…" : children}
     </button>

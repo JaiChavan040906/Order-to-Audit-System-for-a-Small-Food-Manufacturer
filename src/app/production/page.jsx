@@ -6,7 +6,7 @@ import { formatScaled } from "@/lib/decimal";
 import { formatQty } from "@/lib/units";
 import { formatDate, periodFromParams } from "@/lib/dates";
 import PeriodFilter from "@/components/PeriodFilter";
-import { Badge, ButtonLink, Card, PageHeader, Table } from "@/components/ui";
+import { Badge, ButtonLink, Card, PageHeader, StatCard, Table } from "@/components/ui";
 import { loadRuns } from "./data";
 
 export const metadata = { title: "Production runs | Production" };
@@ -23,6 +23,10 @@ export default async function ProductionPage({ searchParams }) {
   const runs = await loadRuns({ from, to });
   const wip = runs.filter((r) => r.status === "IN_PROGRESS");
   const wipValue = wip.reduce((s, r) => s + r.materialCostPaisa, 0);
+  const completed = runs.filter((r) => r.status === "COMPLETED");
+  const flagged = completed.filter((r) => r.analysis.flagCount > 0);
+  const packed = completed.reduce((s, r) => s + r.actualOutput, 0);
+  const expected = completed.reduce((s, r) => s + r.expectedOutput, 0);
 
   const columns = [
     {
@@ -58,22 +62,28 @@ export default async function ProductionPage({ searchParams }) {
         ) : null,
     },
     { key: "cost", label: "Material cost", align: "right", render: (r) => formatINR(r.materialCostPaisa) },
-    { key: "status", label: "Status", render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
+    { key: "status", label: "Status", render: (r) => <Badge tone={STATUS[r.status].tone} dot>{STATUS[r.status].label}</Badge> },
   ];
 
   return (
     <>
-      <PageHeader title="Production runs">
+      <PageHeader title="Production runs" subtitle="Recipe-based runs: materials issued, packets made, and planned vs actual.">
         <ButtonLink href={`/production/export?from=${from}&to=${to}`} variant="secondary">Production report CSV</ButtonLink>
         {canEdit(session.role, "production") && <ButtonLink href="/production/runs/new">Start a run</ButtonLink>}
       </PageHeader>
       <PeriodFilter from={from} to={to} />
-      {wip.length > 0 && (
-        <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          {wip.length} run{wip.length > 1 ? "s" : ""} in progress. Work in progress (materials issued, not yet packed):{" "}
-          <strong>{formatINR(wipValue)}</strong>.
-        </p>
-      )}
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard label="In progress" value={wip.length} hint={`Work in progress ${formatINR(wipValue)}`} icon="factory" tone={wip.length ? "amber" : "slate"} />
+        <StatCard label="Completed" value={completed.length} hint="In this period" icon="list" tone="green" />
+        <StatCard
+          label="Overall yield"
+          value={expected ? `${((packed / expected) * 100).toFixed(1)}%` : "—"}
+          hint={expected ? `${packed} of ${expected} packets expected` : "No completed runs"}
+          icon="package"
+          tone="blue"
+        />
+        <StatCard label="Runs with alerts" value={flagged.length} hint="Variance beyond tolerance" icon="alert" tone={flagged.length ? "red" : "slate"} />
+      </div>
       <Card>
         <Table columns={columns} rows={runs} empty="No production runs in this period." />
       </Card>

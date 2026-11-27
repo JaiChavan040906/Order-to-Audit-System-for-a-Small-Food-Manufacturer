@@ -1,15 +1,33 @@
-// Placeholder home for this role. Later modules fill these in.
-const upcoming = ["Sales register and GST summary", "Stock summary and stock ledger", "Collections, outstanding and ageing"];
+import { currentMonth } from "@/lib/dates";
+import { Badge, Card, LinkTile, PageHeader } from "@/components/ui";
 
+export const metadata = { title: "Reports | Accounts" };
+
+// Every report opens for the current month; each one has a date filter and
+// a CSV download for Excel.
 export default function AccountsHome() {
+  const { from, to } = currentMonth();
+  const q = `?from=${from}&to=${to}`;
+
+  const ready = [
+    { href: `/stock${q}`, icon: "boxes", title: "Stock summary", text: "Opening, receipts, issues, adjustments and closing, with value" },
+    { href: `/stock${q}`, icon: "rows", title: "Stock ledger", text: "Every movement of an item and its source document (open an item from the summary)" },
+    { href: `/purchases${q}`, icon: "truck", title: "Purchase register", text: "Supplier bills with taxable value and GST" },
+    { href: `/production${q}`, icon: "factory", title: "Production report", text: "Planned vs actual consumption, yield and wastage" },
+  ];
+  const coming = ["Sales register (customer-wise, product-wise)", "GST summary (GSTR-1 / GSTR-3B)", "Collections and outstanding with ageing", "Cost per packet"];
+
   return (
-    <section className="rounded-xl bg-white p-5 shadow-sm">
-      <h2 className="mb-3 font-semibold">Coming in the next modules</h2>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
-        {upcoming.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <PageHeader title="Reports" subtitle="Monthly figures for the accountant and auditor. Every report can be downloaded as CSV for Excel." />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {ready.map((r) => <LinkTile key={r.title} {...r} />)}
+      </div>
+      <Card className="mt-6" title="Coming in the next modules">
+        <ul className="flex flex-wrap gap-2">
+          {coming.map((c) => <li key={c}><Badge>{c}</Badge></li>)}
+        </ul>
+      </Card>
+    </>
   );
 }

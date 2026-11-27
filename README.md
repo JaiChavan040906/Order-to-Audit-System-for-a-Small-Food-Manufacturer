@@ -13,7 +13,7 @@ based production, ledger-based stock, costing and reports.
   business logic on the server.
 - **PostgreSQL + Prisma 7**: a real relational database; the Prisma schema file
   doubles as the data model documentation.
-- **Tailwind CSS** for mobile-friendly screens.
+- **Tailwind CSS** and **lucide-react** icons for the screens: a sidebar on desktop, a menu drawer and (for salesmen) bottom tabs on phones.
 
 ## Run it locally
 
@@ -196,6 +196,21 @@ before labour and fuel.
   browser alone.
 - **Sessions**: a signed JWT (HS256) in an httpOnly cookie, valid for 12 hours.
   Passwords are stored as bcrypt hashes.
+
+## Screen design
+
+- One typeface (Plus Jakarta Sans, self-hosted by `next/font`), a deep green
+  brand with an amber accent, and design tokens in `src/app/globals.css`
+  (`bg-canvas`, `shadow-card`, `bg-brand-*`, status colours).
+- Desktop: a sidebar menu per role and a top bar with the date and an alert
+  bell (orders waiting, low stock, variance alerts, runs in progress), each
+  alert linking to where it is dealt with. Phones: a top bar with the bell and
+  a slide-in menu; salesmen get bottom tabs.
+- Charts follow fixed rules: one series per chart (no legend box), bars at
+  most 24px with rounded tops, hairline gridlines, a hover tooltip on every
+  bar, and a hidden table for screen readers. Status (OK / Reorder soon /
+  Reorder now) is always an icon plus a word, never colour alone.
+- Every section shows a loading skeleton while its data loads.
 
 ## Known gaps
 

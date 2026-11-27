@@ -1,15 +1,112 @@
-// Placeholder home for this role. Later modules fill these in.
-const upcoming = ["Today's orders", "Stock levels and variance alerts", "Cost per packet and outstanding dues"];
+import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
+import { formatINR, formatVariance } from "@/lib/money";
+import { formatQty } from "@/lib/units";
+import { formatDate, istDayStart } from "@/lib/dates";
+import { orderTotals, ordersByDay, productionThisMonth, stockHealth, stockTotals } from "@/lib/overview";
+import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
+import ColumnChart from "@/components/charts/ColumnChart";
+import StockHealth from "@/components/charts/StockHealth";
 
-export default function OwnerHome() {
+export const metadata = { title: "Dashboard | Owner" };
+
+const DAY = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
+
+export default async function OwnerDashboard() {
+  const [orders, stock, health, production, trend] = await Promise.all([
+    orderTotals(),
+    stockTotals(),
+    stockHealth(),
+    productionThisMonth(),
+    ordersByDay(14),
+  ]);
+  const waiting = orders.status.SUBMITTED?.count ?? 0;
+  const trendTotal = trend.reduce((s, d) => s + d.totalPaisa, 0);
+  const trendCount = trend.reduce((s, d) => s + d.count, 0);
+
   return (
-    <section className="rounded-xl bg-white p-5 shadow-sm">
-      <h2 className="mb-3 font-semibold">Coming in the next modules</h2>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
-        {upcoming.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <PageHeader title="Dashboard" subtitle="The factory at a glance: orders, stock, production and what needs your attention." />
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard label="Orders today" value={orders.todayCount} hint={formatINR(orders.todayPaisa)} icon="orders" tone="blue" href="/sales" />
+        <StatCard label="Waiting for approval" value={waiting} hint={waiting ? "On the sales desk" : "Nothing pending"} icon="list" tone={waiting ? "amber" : "slate"} href="/admin" />
+        <StatCard label="Stock value" value={formatINR(stock.valuePaisa)} hint="At weighted average cost" icon="boxes" tone="green" href="/stock" />
+        <StatCard
+          label="Variance alerts"
+          value={production.alerts.length}
+          hint={`${production.completed.length} run${production.completed.length === 1 ? "" : "s"} completed this month`}
+          icon="alert"
+          tone={production.alerts.length ? "red" : "slate"}
+          href="/production"
+        />
+      </div>
+
+      <div className="mb-6 grid gap-6 xl:grid-cols-3">
+        <Card
+          className="xl:col-span-2"
+          title="Orders, last 14 days"
+          subtitle={`${trendCount} order${trendCount === 1 ? "" : "s"} worth ${formatINR(trendTotal)} including GST`}
+        >
+          <ColumnChart
+            title="Orders per day, last 14 days"
+            data={trend.map((d) => ({
+              key: d.day,
+              label: DAY.format(istDayStart(d.day)),
+              shortLabel: String(Number(d.day.slice(8))),
+              value: d.count,
+              valueText: `${d.count} order${d.count === 1 ? "" : "s"}`,
+              detail: d.count ? formatINR(d.totalPaisa) : "",
+            }))}
+          />
+        </Card>
+        <Card title="Material stock" subtitle="Against each item's reorder level">
+          <StockHealth rows={health} />
+        </Card>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card className="xl:col-span-2" title="Production variance alerts" subtitle="Runs this month beyond tolerance">
+          {!production.alerts.length && <EmptyState text="No runs beyond tolerance this month." />}
+          <ul className="space-y-3">
+            {production.alerts.map(({ run, analysis }) => (
+              <li key={run.id}>
+                <Link href={`/production/runs/${run.id}`} className="flex gap-3 rounded-xl border border-red-100 bg-red-50/40 p-3.5 transition-colors hover:bg-red-50">
+                  <span className="h-fit rounded-lg bg-red-100 p-2 text-red-700"><AlertTriangle size={18} aria-hidden /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">{run.number} · {run.outputItem.name}</span>
+                      <span className="text-xs text-slate-500">{formatDate(run.date)}</span>
+                    </span>
+                    <span className="mt-2 flex flex-wrap gap-1.5">
+                      {analysis.yieldFlagged && <Badge tone="red">Yield {formatVariance(analysis.yieldVarBp)}</Badge>}
+                      {analysis.lines.filter((l) => l.flagged).map((l) => (
+                        <Badge key={l.id} tone="red">{l.material.name} {formatVariance(l.varBp)}</Badge>
+                      ))}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Finished goods">
+          <ul className="divide-y divide-slate-100">
+            {stock.finished.map((f) => (
+              <li key={f.item.id} className="flex items-center justify-between py-2.5 text-sm">
+                <Link href={`/stock/ledger/${f.item.id}`} className="font-medium hover:underline">{f.item.name}</Link>
+                <span className="text-right">
+                  <span className="block font-semibold tabular-nums">{formatQty(f.item, f.qty)}</span>
+                  <span className="text-xs text-slate-500">{formatINR(f.valuePaisa)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+            Cost per packet and outstanding dues appear here once billing and costing are built.
+          </p>
+        </Card>
+      </div>
+    </>
   );
 }

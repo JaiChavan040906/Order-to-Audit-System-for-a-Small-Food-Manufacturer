@@ -5,6 +5,7 @@
 // Works offline: if the order cannot be sent it is saved on the phone and
 // OfflineSync sends it later.
 import { useState } from "react";
+import { CheckCircle2, CloudOff, Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { lineAmounts, documentTotals } from "@/lib/billing";
@@ -84,16 +85,16 @@ export default function OrderForm({ userId, customers, products, companyState })
 
   if (result?.kind === "sent" || result?.kind === "queued") {
     return (
-      <div className="mx-auto max-w-md space-y-4 rounded-xl bg-white p-5 text-center shadow-sm">
+      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-slate-200/70 bg-white p-6 text-center shadow-card">
         {result.kind === "sent" ? (
           <>
-            <p className="text-4xl">✓</p>
+            <CheckCircle2 size={56} className="mx-auto text-good" aria-hidden />
             <p className="text-lg font-semibold">Order {result.order.number} sent</p>
             <p className="text-sm text-slate-600">Total {formatINR(result.order.totalPaisa)}. The factory will verify it.</p>
           </>
         ) : (
           <>
-            <p className="text-4xl">⏳</p>
+            <CloudOff size={56} className="mx-auto text-amber-500" aria-hidden />
             <p className="text-lg font-semibold">Saved on this phone</p>
             <p className="text-sm text-slate-600">
               {result.signedOut
@@ -106,23 +107,23 @@ export default function OrderForm({ userId, customers, products, companyState })
           <button
             type="button"
             onClick={() => setResult(null)}
-            className="rounded-md bg-emerald-700 px-4 py-3 font-semibold text-white"
+            className="rounded-xl bg-brand-700 px-5 py-3 font-semibold text-white shadow-sm"
           >
             Next order
           </button>
-          <Link href="/sales" className="rounded-md border border-slate-300 px-4 py-3 font-medium">My orders</Link>
+          <Link href="/sales" className="rounded-xl border border-slate-200 px-5 py-3 font-semibold shadow-card">My orders</Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-md pb-28">
-      <h1 className="mb-2 text-lg font-semibold">New order</h1>
+    <div className="mx-auto max-w-md pb-32">
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">New order</h1>
 
       {/* 1. Customer */}
       <section className="mb-4">
-        <h2 className="mb-2 text-sm font-medium text-slate-600">1. Customer</h2>
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">1 · Customer</h2>
         {!customers.length && <p className="text-sm text-slate-500">No customers are assigned to you yet.</p>}
         <div className="grid gap-2">
           {customers.map((c) => (
@@ -131,12 +132,18 @@ export default function OrderForm({ userId, customers, products, companyState })
               type="button"
               onClick={() => setCustomerId(c.id)}
               aria-pressed={c.id === customerId}
-              className={`rounded-lg border px-3 py-3 text-left ${c.id === customerId ? "border-emerald-600 bg-emerald-50 ring-2 ring-emerald-600" : "border-slate-300 bg-white"}`}
+              className={`flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left shadow-card transition ${c.id === customerId ? "border-brand-600 bg-brand-50 ring-2 ring-brand-600" : "border-slate-200 bg-white"}`}
             >
-              <span className="block font-medium">{c.name}</span>
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${c.id === customerId ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-600"}`} aria-hidden>
+                {c.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}
+              </span>
+              <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{c.name}</span>
               <span className="text-xs text-slate-500">
                 {c.type === "RETAILER" ? "Retailer" : "Distributor"} · {c.place}
               </span>
+              </span>
+              {c.id === customerId && <CheckCircle2 size={20} className="shrink-0 text-brand-700" aria-hidden />}
             </button>
           ))}
         </div>
@@ -144,36 +151,36 @@ export default function OrderForm({ userId, customers, products, companyState })
 
       {/* 2. Products */}
       <section className="mb-4">
-        <h2 className="mb-2 text-sm font-medium text-slate-600">2. Products</h2>
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">2 · Products</h2>
         <div className="space-y-2">
           {products.map((p) => {
             const line = lines[p.id] ?? { qty: "", unit: "PKT" };
             const packets = packetsFor(p, line);
             return (
-              <div key={p.id} className="rounded-lg border border-slate-200 bg-white p-3">
+              <div key={p.id} className={`rounded-2xl border bg-white p-3.5 shadow-card ${packets ? "border-brand-600" : "border-slate-200"}`}>
                 <div className="mb-2 flex justify-between gap-2">
-                  <span className="font-medium">{p.name}</span>
+                  <span className="font-semibold">{p.name}</span>
                   <span className="text-sm text-slate-600">{formatINR(p.ratePaisa)}/packet</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => step(p, -1)} aria-label={`Less ${p.name}`}
-                    className="h-11 w-11 rounded-md border border-slate-300 text-xl">−</button>
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 active:bg-slate-100"><Minus size={18} aria-hidden /></button>
                   <input
                     aria-label={`${p.name} quantity`}
                     value={line.qty}
                     onChange={(e) => setLine(p.id, { qty: e.target.value.trim() })}
                     inputMode="numeric"
                     placeholder="0"
-                    className="h-11 w-20 rounded-md border border-slate-300 text-center text-lg"
+                    className="h-11 w-20 rounded-xl border border-slate-300 text-center text-lg font-semibold"
                   />
                   <button type="button" onClick={() => step(p, 1)} aria-label={`More ${p.name}`}
-                    className="h-11 w-11 rounded-md border border-slate-300 text-xl">+</button>
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 active:bg-slate-100"><Plus size={18} aria-hidden /></button>
                   {p.cartonSize && (
-                    <div className="ml-auto flex overflow-hidden rounded-md border border-slate-300 text-sm" role="group" aria-label="Unit">
+                    <div className="flex w-full overflow-hidden rounded-xl border border-slate-200 text-sm min-[400px]:ml-auto min-[400px]:w-auto" role="group" aria-label="Unit">
                       {["PKT", "CTN"].map((u) => (
                         <button key={u} type="button" onClick={() => setLine(p.id, { unit: u })} aria-pressed={line.unit === u}
-                          className={`px-3 py-2 ${line.unit === u ? "bg-slate-800 text-white" : "bg-white"}`}>
-                          {u === "PKT" ? "Packets" : `Cartons (${p.cartonSize})`}
+                          className={`flex-1 px-3 py-2 font-medium ${line.unit === u ? "bg-brand-700 text-white" : "bg-white text-slate-600"}`}>
+                          {u === "PKT" ? "Packets" : "Cartons"}
                         </button>
                       ))}
                     </div>
@@ -181,7 +188,7 @@ export default function OrderForm({ userId, customers, products, companyState })
                 </div>
                 {line.qty && (
                   <p className={`mt-1 text-xs ${packets === null ? "text-red-600" : "text-slate-500"}`}>
-                    {packets === null ? "Whole numbers only" : `${packets} packets`}
+                    {packets === null ? "Whole numbers only" : `${packets} packets${line.unit === "CTN" ? ` (1 carton = ${p.cartonSize})` : ""}`}
                   </p>
                 )}
               </div>
@@ -193,7 +200,7 @@ export default function OrderForm({ userId, customers, products, companyState })
       <section className="mb-4">
         <label htmlFor="notes" className="mb-1 block text-sm font-medium text-slate-600">Note for the factory (optional)</label>
         <input id="notes" value={notes} onChange={(e) => setNotes(e.target.value)}
-          className="w-full rounded-md border border-slate-300 px-3 py-2" placeholder="e.g. deliver before Friday" />
+          className="w-full rounded-xl border border-slate-300 px-3 py-2.5" placeholder="e.g. deliver before Friday" />
       </section>
 
       {result?.kind === "error" && (
@@ -201,10 +208,10 @@ export default function OrderForm({ userId, customers, products, companyState })
       )}
 
       {/* 3. Total and send: stays at the bottom of the phone screen */}
-      <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white p-3 shadow-lg">
+      <div className="fixed inset-x-0 bottom-14 z-20 border-t border-slate-200 bg-white p-3 shadow-lg lg:bottom-0 lg:left-64">
         <div className="mx-auto flex max-w-md items-center gap-3">
           <div className="flex-1 text-sm">
-            <p className="font-semibold">{formatINR(totals.total)}</p>
+            <p className="text-lg font-bold">{formatINR(totals.total)}</p>
             <p className="text-xs text-slate-500">
               {customer
                 ? `${formatINR(totals.taxable)} + ${interState ? "IGST" : "CGST+SGST"} ${formatINR(totals.cgst + totals.sgst + totals.igst)}`
@@ -215,7 +222,7 @@ export default function OrderForm({ userId, customers, products, companyState })
             type="button"
             onClick={submit}
             disabled={!customer || !priced.length || invalid || sending}
-            className="rounded-md bg-emerald-700 px-5 py-3 font-semibold text-white disabled:opacity-50"
+            className="rounded-xl bg-brand-700 px-6 py-3 font-semibold text-white shadow-sm disabled:opacity-40"
           >
             {sending ? "Sending…" : "Send order"}
           </button>

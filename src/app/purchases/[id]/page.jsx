@@ -42,8 +42,8 @@ export default async function PurchasePage({ params }) {
         <ButtonLink href="/purchases" variant="secondary">Back to register</ButtonLink>
       </PageHeader>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
           <dl className="mb-4 grid grid-cols-[9rem_1fr] gap-y-1 text-sm">
             <dt className="text-slate-500">Supplier</dt>
             <dd>{purchase.supplier.name} {purchase.supplier.gstin && <span className="font-mono text-xs">({purchase.supplier.gstin})</span>}</dd>

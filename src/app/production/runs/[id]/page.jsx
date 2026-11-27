@@ -38,8 +38,8 @@ export default async function RunPage({ params }) {
         <ButtonLink href="/production" variant="secondary">All runs</ButtonLink>
       </PageHeader>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className="space-y-4 xl:col-span-2">
           {/* Output and yield */}
           <Card>
             <div className="grid gap-3 sm:grid-cols-4">
@@ -73,50 +73,52 @@ export default async function RunPage({ params }) {
           {/* Planned vs actual consumption */}
           <Card>
             <h2 className="mb-1 font-semibold">Planned vs actual consumption</h2>
-            <p className="mb-3 text-xs text-slate-500">
+            <p className="mb-4 text-xs text-slate-500">
               Raw materials are planned for the batches started; packaging for the good packets packed.
               Lines beyond ±{bpToPercent(run.toleranceBp)}% are flagged.
             </p>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+            <div className="-mx-5 overflow-x-auto">
+              <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-slate-500">
-                    <th className="px-2 py-2 font-medium">Material</th>
-                    <th className="px-2 py-2 text-right font-medium">Planned</th>
-                    <th className="px-2 py-2 text-right font-medium">Actual</th>
-                    <th className="px-2 py-2 text-right font-medium">of which damaged</th>
-                    <th className="px-2 py-2 text-right font-medium">Variance</th>
-                    <th className="px-2 py-2 text-right font-medium">%</th>
-                    <th className="px-2 py-2 text-right font-medium">Cost</th>
+                  <tr className="border-y border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                    <th className="px-5 py-2.5 font-medium">Material</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Planned</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Actual</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Variance</th>
+                    <th className="px-5 py-2.5 text-right font-medium">Cost</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {analysis.lines.map((l) => (
-                    <tr key={l.id} className={`border-b border-slate-100 ${l.flagged ? "bg-red-50" : ""}`}>
-                      <td className="px-2 py-2">
-                        <Link className="underline" href={`/stock/ledger/${l.materialItemId}`}>{l.material.name}</Link>
-                        <span className="ml-1 text-xs text-slate-400">{l.material.type === "RAW" ? "raw" : "packaging"}</span>
+                    <tr key={l.id} className={l.flagged ? "bg-red-50/70" : ""}>
+                      <td className="px-5 py-3">
+                        <Link className="font-medium text-slate-900 hover:underline" href={`/stock/ledger/${l.materialItemId}`}>{l.material.name}</Link>
+                        <span className="block text-xs text-slate-400">{l.material.type === "RAW" ? "Raw material" : "Packaging"}</span>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{l.planned != null ? formatQty(l.material, l.planned) : "after packing"}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{l.actualQty != null ? formatQty(l.material, l.actualQty) : "—"}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{l.wastageQty ? formatQty(l.material, l.wastageQty) : ""}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{signedQty(l.material, l.varQty)}</td>
-                      <td className={`px-2 py-2 text-right tabular-nums ${l.flagged ? "font-semibold text-red-700" : ""}`}>
-                        {formatVariance(l.varBp)} {l.flagged && "⚠"}
+                      <td className="px-3 py-3 text-right tabular-nums">{l.planned != null ? formatQty(l.material, l.planned) : <span className="text-xs text-slate-400">after packing</span>}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {l.actualQty != null ? formatQty(l.material, l.actualQty) : "—"}
+                        {l.wastageQty > 0 && <span className="block text-xs text-amber-700">{formatQty(l.material, l.wastageQty)} damaged</span>}
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{formatINR(l.valuePaisa)}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        <span className={l.flagged ? "font-semibold text-red-700" : ""}>
+                          {formatVariance(l.varBp)}{l.flagged && " ⚠"}
+                        </span>
+                        {l.varQty ? <span className="block text-xs text-slate-500">{signedQty(l.material, l.varQty)}</span> : null}
+                      </td>
+                      <td className="px-5 py-3 text-right tabular-nums">{formatINR(l.valuePaisa)}</td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot>
+                <tfoot className="border-t border-slate-200">
                   <tr>
-                    <td colSpan={6} className="px-2 py-2 text-right font-medium">Material cost</td>
-                    <td className="px-2 py-2 text-right font-semibold tabular-nums">{formatINR(run.materialCostPaisa)}</td>
+                    <td colSpan={4} className="px-5 pt-3 text-right font-medium">Material cost</td>
+                    <td className="px-5 pt-3 text-right font-semibold tabular-nums">{formatINR(run.materialCostPaisa)}</td>
                   </tr>
                   {analysis.materialCostPerUnit != null && (
                     <tr>
-                      <td colSpan={6} className="px-2 py-1 text-right text-slate-600">Material cost per good packet</td>
-                      <td className="px-2 py-1 text-right tabular-nums">{formatINR(analysis.materialCostPerUnit)}</td>
+                      <td colSpan={4} className="px-5 py-1 text-right text-slate-600">Material cost per good packet</td>
+                      <td className="px-5 py-1 text-right tabular-nums">{formatINR(analysis.materialCostPerUnit)}</td>
                     </tr>
                   )}
                 </tfoot>

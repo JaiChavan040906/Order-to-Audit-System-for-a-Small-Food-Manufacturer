@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { formatINR } from "@/lib/money";
@@ -40,9 +41,9 @@ export default async function SalesHome() {
       {isSalesman && (
         <Link
           href="/sales/new"
-          className="block rounded-xl bg-emerald-700 py-4 text-center text-lg font-semibold text-white shadow-sm hover:bg-emerald-800"
+          className="flex items-center justify-center gap-2 rounded-2xl bg-brand-700 py-4 text-lg font-semibold text-white shadow-lift hover:bg-brand-800"
         >
-          + New order
+          <Plus size={22} aria-hidden /> New order
         </Link>
       )}
 
@@ -63,7 +64,7 @@ export default async function SalesHome() {
                 </span>
                 <span className="text-right">
                   <span className="block text-sm font-medium">{formatINR(o.totalPaisa)}</span>
-                  <Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>
+                  <Badge tone={ORDER_STATUS[o.status].tone} dot>{ORDER_STATUS[o.status].label}</Badge>
                 </span>
               </Link>
             </li>

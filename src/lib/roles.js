@@ -48,39 +48,49 @@ export function canEdit(role, area) {
   return EDIT_ROLES[area].includes(role);
 }
 
-// Menu shown in the header for each role.
+// Menu for each role, in groups. `icon` is a name looked up in
+// src/components/Sidebar.jsx, so this file stays plain data.
+const SALES_DESK = { href: "/admin", label: "Sales desk", icon: "orders" };
+const PRODUCTION = { href: "/production", label: "Production runs", icon: "factory" };
+const PURCHASES = { href: "/purchases", label: "Purchases", icon: "truck" };
+const STOCK = { href: "/stock", label: "Stock", icon: "boxes" };
+const REPORTS = { href: "/accounts", label: "Reports", icon: "reports" };
+const MASTERS = { href: "/masters", label: "Masters", icon: "settings" };
+
 export const NAV = {
-  SALESMAN: [{ href: "/sales", label: "Orders" }],
+  SALESMAN: [
+    {
+      items: [
+        { href: "/sales", label: "My orders", icon: "list", exact: true },
+        { href: "/sales/new", label: "New order", icon: "plus" },
+      ],
+    },
+  ],
   ADMIN: [
-    { href: "/admin", label: "Home" },
-    { href: "/production", label: "Production" },
-    { href: "/purchases", label: "Purchases" },
-    { href: "/stock", label: "Stock" },
-    { href: "/masters", label: "Masters" },
-    { href: "/accounts", label: "Reports" },
+    { items: [SALES_DESK] },
+    { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK] },
+    { title: "Office", items: [REPORTS, MASTERS] },
   ],
   PRODUCTION: [
-    { href: "/production", label: "Production runs" },
-    { href: "/purchases", label: "Purchases" },
-    { href: "/stock", label: "Stock" },
-    { href: "/masters/boms", label: "BOM" },
-    { href: "/masters/items", label: "Items" },
+    { items: [PRODUCTION] },
+    { title: "Materials", items: [PURCHASES, STOCK] },
+    {
+      title: "Recipes",
+      items: [
+        { href: "/masters/boms", label: "BOM (recipes)", icon: "recipe" },
+        { href: "/masters/items", label: "Items", icon: "package" },
+      ],
+    },
   ],
   ACCOUNTANT: [
-    { href: "/accounts", label: "Reports" },
-    { href: "/production", label: "Production" },
-    { href: "/purchases", label: "Purchases" },
-    { href: "/stock", label: "Stock" },
-    { href: "/masters", label: "Masters" },
+    { items: [REPORTS] },
+    { title: "View", items: [PRODUCTION, PURCHASES, STOCK, MASTERS] },
   ],
   OWNER: [
-    { href: "/owner", label: "Dashboard" },
-    { href: "/admin", label: "Sales desk" },
-    { href: "/production", label: "Production" },
-    { href: "/purchases", label: "Purchases" },
-    { href: "/stock", label: "Stock" },
-    { href: "/accounts", label: "Reports" },
-    { href: "/masters", label: "Masters" },
+    { items: [{ href: "/owner", label: "Dashboard", icon: "dashboard" }] },
+    { title: "Sales", items: [SALES_DESK, { href: "/sales", label: "Salesmen's orders", icon: "list" }] },
+    { title: "Factory", items: [PRODUCTION, PURCHASES, STOCK] },
+    { title: "Office", items: [REPORTS, MASTERS] },
   ],
 };
 

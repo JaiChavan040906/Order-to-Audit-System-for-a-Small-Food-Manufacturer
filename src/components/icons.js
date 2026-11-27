@@ -1,0 +1,21 @@
+// One place that maps the icon names used in menus and pages to icons.
+import {
+  AlertTriangle, BookOpen, Boxes, ClipboardList, Factory, FileText, LayoutDashboard,
+  List, Package, Plus, Settings, ShoppingCart, Truck,
+} from "lucide-react";
+
+export const ICONS = {
+  dashboard: LayoutDashboard,
+  orders: ShoppingCart,
+  list: ClipboardList,
+  plus: Plus,
+  factory: Factory,
+  truck: Truck,
+  boxes: Boxes,
+  reports: FileText,
+  settings: Settings,
+  recipe: BookOpen,
+  package: Package,
+  alert: AlertTriangle,
+  rows: List,
+};
