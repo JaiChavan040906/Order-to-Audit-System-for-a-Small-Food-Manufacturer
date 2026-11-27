@@ -128,7 +128,7 @@ export default async function RunPage({ params }) {
               </table>
             </div>
             <p className="mt-2 text-xs text-slate-500">
-              Costs use weighted average purchase rates. Labour and gas/power are added in "Cost of this run".
+              Costs use weighted average purchase rates. Labour and gas/power are added in &ldquo;Cost of this run&rdquo;.
             </p>
           </Card>
 

@@ -23,7 +23,7 @@ export default async function AppShell({ session, title, children }) {
         isSalesman={isSalesman}
         alerts={alerts}
       />
-      <div className="lg:pl-64">
+      <div className="lg:pl-64 print:pl-0">
         {!isSalesman && <TopBar section={title} today={TODAY.format(new Date())} alerts={alerts} />}
         <main className={`mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-7 ${isSalesman ? "pb-28 lg:pb-8" : ""}`}>
           {children}

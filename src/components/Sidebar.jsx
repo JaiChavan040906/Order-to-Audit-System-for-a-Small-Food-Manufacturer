@@ -102,14 +102,14 @@ export default function Sidebar({ groups, name, roleLabel, logoutAction, isSales
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-brand-950 px-3 py-5 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-brand-950 px-3 py-5 lg:flex print:hidden">
         <div className="mb-7 px-2"><Brand /></div>
         <div className="flex-1 overflow-y-auto"><NavLinks groups={groups} /></div>
         <UserBox name={name} roleLabel={roleLabel} logoutAction={logoutAction} />
       </aside>
 
       {/* Phone top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-brand-950 px-4 py-3 shadow lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-brand-950 px-4 py-3 shadow lg:hidden print:hidden">
         <Brand />
         {isSalesman ? (
           <form action={logoutAction}>
@@ -144,7 +144,7 @@ export default function Sidebar({ groups, name, roleLabel, logoutAction, isSales
 
       {/* Salesman bottom tab bar (phone) */}
       {isSalesman && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Main">
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex print:hidden border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Main">
           {tabs.map((item) => {
             const Icon = ICONS[item.icon] ?? ICONS.rows;
             const active = item.href === current;

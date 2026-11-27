@@ -65,7 +65,7 @@ export function AlertsBell({ alerts, dark = false }) {
 
 export default function TopBar({ section, today, alerts }) {
   return (
-    <div className="sticky top-0 z-20 hidden border-b border-slate-200/80 bg-canvas/85 backdrop-blur lg:block">
+    <div className="sticky top-0 z-20 hidden border-b border-slate-200/80 bg-canvas/85 backdrop-blur lg:block print:hidden">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
         <p className="text-sm font-medium text-slate-500">{section}</p>
         <div className="flex items-center gap-3">

@@ -1,5 +1,5 @@
 import { currentMonth } from "@/lib/dates";
-import { Badge, Card, LinkTile, PageHeader } from "@/components/ui";
+import { Card, LinkTile, PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Reports | Accounts" };
 
@@ -10,6 +10,8 @@ export default function AccountsHome() {
   const q = `?from=${from}&to=${to}`;
 
   const ready = [
+    { href: `/accounts/sales${q}`, icon: "reports", title: "Sales register", text: "Invoices and credit notes, customer-wise and product-wise" },
+    { href: `/accounts/gst${q}`, icon: "invoice", title: "GST summary", text: "GSTR-3B totals and GSTR-1 tables (B2B, B2C, credit notes, HSN)" },
     { href: `/stock${q}`, icon: "boxes", title: "Stock summary", text: "Opening, receipts, issues, adjustments and closing, with value" },
     { href: `/stock${q}`, icon: "rows", title: "Stock ledger", text: "Every movement of an item and its source document (open an item from the summary)" },
     { href: `/purchases${q}`, icon: "truck", title: "Purchase register", text: "Supplier bills with taxable value and GST" },
@@ -19,7 +21,7 @@ export default function AccountsHome() {
     { href: `/admin/payments${q}`, icon: "wallet", title: "Collections", text: "Payments received, by mode" },
     { href: `/admin/invoices${q}`, icon: "invoice", title: "Invoices", text: "GST tax invoices raised, with PDF" },
   ];
-  const coming = ["Sales register (customer-wise, product-wise)", "GST summary (GSTR-1 / GSTR-3B)", "Month-end pack (all reports in one download)"];
+
 
   return (
     <>
@@ -27,10 +29,11 @@ export default function AccountsHome() {
       <div className="grid gap-4 sm:grid-cols-2">
         {ready.map((r) => <LinkTile key={r.title} {...r} />)}
       </div>
-      <Card className="mt-6" title="Coming in the next modules">
-        <ul className="flex flex-wrap gap-2">
-          {coming.map((c) => <li key={c}><Badge>{c}</Badge></li>)}
-        </ul>
+      <Card className="mt-6" title="Downloads and PDFs">
+        <p className="text-sm text-slate-600">
+          Every report opens for this month with a date filter. Use <strong>Download CSV</strong> for Excel, or{" "}
+          <strong>Save as PDF</strong> on the report to print it (menus and filters are left out of the PDF).
+        </p>
       </Card>
     </>
   );

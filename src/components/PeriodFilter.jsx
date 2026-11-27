@@ -2,7 +2,7 @@
 // URL (?from=...&to=...), so a report can be bookmarked or shared.
 export default function PeriodFilter({ from, to, children }) {
   return (
-    <form className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200/80 bg-white p-3 text-sm shadow-sm">
+    <form className="mb-5 flex print:hidden flex-wrap items-end gap-3 rounded-xl border border-slate-200/80 bg-white p-3 text-sm shadow-sm">
       <label>
         <span className="block text-slate-600">From</span>
         <input type="date" name="from" defaultValue={from} className="mt-1 rounded-lg border border-slate-300 px-2.5 py-1.5" />

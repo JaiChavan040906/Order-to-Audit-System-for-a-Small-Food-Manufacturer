@@ -70,7 +70,7 @@ All test users share the password `demo123`.
 - [x] Module 7: order verification (edit, approve, reject), stock check with reservations, back-orders, GST invoice with PDF, share by WhatsApp/email, dispatch
 - [x] Module 8: payments with oldest-first allocation and advances, credit notes (invoice cancellation), outstanding with ageing, customer statement
 - [x] Module 9: costing: overheads per run and per month, cost per packet and margin, costing report and CSV
-- [ ] Further modules: sales register, GST summary, month-end reports
+- [x] Module 10: sales register (invoice lines, by customer, by product), GST summary in GSTR-3B / GSTR-1 shape, CSV exports, print to PDF
 
 ## Benchmark results so far (section 5)
 
@@ -99,6 +99,30 @@ show 0% (9 used, 9 full cartons needed for 188 packets).
 Material cost of the run is Rs 4,055.00 (flour Rs 1,725 + oil Rs 1,470 +
 spice Rs 240 + pouches Rs 485 + cartons Rs 135), i.e. Rs 21.57 per good packet
 before labour and fuel.
+
+## Reports (section 4.6)
+
+Every report opens for the current month with a date filter, has
+**Download CSV** (opens in Excel) and **Save as PDF** (the browser's print
+dialog; menus, filters and buttons are hidden in print).
+
+| Report | Where |
+|---|---|
+| Sales register, customer-wise and product-wise | Reports -> Sales register |
+| GST summary (GSTR-3B 3.1(a) and 4(A)(5); GSTR-1 B2B, B2CL, B2CS, credit notes, HSN) | Reports -> GST summary |
+| Purchase register | Purchases |
+| Stock summary and stock ledger (raw, packaging, finished) | Stock |
+| Production report: planned vs actual, yield, wastage | Production runs -> Production report CSV |
+| Cost per packet and margin | Costing |
+| Payments and collections; outstanding by customer with ageing | Payments; Outstanding |
+
+GST summary rules: every invoice issued in the period is reported, including
+ones later cancelled, and the cancelling credit note is reported separately
+so they net to zero. B2B = customer has a GSTIN; B2CL = unregistered,
+inter-state, invoice above Rs 1 lakh; B2CS = other unregistered sales, by
+place of supply and rate. GSTR-3B 3.1(a) and the HSN summary are net of
+credit notes; 4(A)(5) is GST on purchases in the period. The cross-head
+set-off order is left to the accountant when filing.
 
 ## Design notes (so far)
 

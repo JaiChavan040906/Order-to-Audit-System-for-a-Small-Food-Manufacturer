@@ -62,3 +62,16 @@ textarea:focus {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* Printing a report (Save as PDF): plain white pages, no shadows, and
+   table rows kept whole. The app shell hides itself with print:hidden. */
+@page {
+  size: A4 landscape;
+  margin: 12mm;
+}
+@media print {
+  body { background: #fff; }
+  .shadow-card, .shadow-lift { box-shadow: none !important; }
+  section, tr { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}
