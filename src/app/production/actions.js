@@ -21,6 +21,7 @@ import { nextDocNumber } from "@/lib/numbering";
 import { toBase } from "@/lib/units";
 import { parseScaled } from "@/lib/decimal";
 import { expectedOutput } from "@/lib/production";
+import { onHandFor, reservedFor } from "@/lib/salesDesk";
 import { istDayStart, toDateInput } from "@/lib/dates";
 
 function failed(errors) {
@@ -251,8 +252,17 @@ export async function cancelRun(runId, _prevState, formData) {
 
       const today = istDayStart(toDateInput());
       const ref = `${run.number} (cancelled)`;
-      // Take the finished packets back out first; refused if already sold.
+      // Take the finished packets back out first. Refused if they were sold,
+      // or if they are promised to approved orders that are not dispatched yet.
       if (run.status === "COMPLETED" && run.actualOutput > 0) {
+        await tx.$queryRaw`SELECT id FROM "Item" WHERE id = ${run.outputItemId} FOR UPDATE`;
+        const onHand = (await onHandFor(tx, [run.outputItemId]))[run.outputItemId] ?? 0;
+        const reserved = (await reservedFor(tx, [run.outputItemId]))[run.outputItemId] ?? 0;
+        if (onHand - reserved < run.actualOutput) {
+          throw new StockError(
+            `only ${Math.max(0, onHand - reserved)} of its ${run.actualOutput} packets are free (${onHand} in stock, ${reserved} promised to approved orders)`
+          );
+        }
         await postMovement(tx, {
           itemId: run.outputItemId, date: today, qty: -run.actualOutput, valuePaisa: -run.materialCostPaisa,
           reversal: true, sourceType: "PRODUCTION_OUTPUT", sourceId: run.id, sourceRef: ref,

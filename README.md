@@ -207,8 +207,8 @@ set-off order is left to the accountant when filing.
   was damaged. The BOM's quantities, yield and tolerance are copied onto the
   run when it starts, so editing a BOM later never changes past variance.
   Runs are not edited after posting; a wrong run is cancelled (every movement
-  reversed at its original value, refused if the packets were already
-  dispatched) and entered again, and each step is in the audit log.
+  reversed at its original value; refused if the packets were already
+  dispatched or are promised to approved orders that are not yet dispatched) and entered again, and each step is in the audit log.
 - **Planned quantity rule** (`src/lib/production.js`): raw materials are
   planned from the batches started (40 kg flour per batch), because they go
   into the mix before the yield is known. Packaging is planned from the good
